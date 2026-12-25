@@ -30,6 +30,8 @@ os.environ.update(
     WANGER_WORKER_POLL_SECONDS="0.2",
     WANGER_PAPER_POLL_SECONDS="1",
     WANGER_LOG_LEVEL="WARNING",
+    # Every browser shares one address here; the limits themselves are covered by tests/security.
+    WANGER_RATE_LIMIT_ENABLED="false",
 )
 
 

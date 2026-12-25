@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { queryClient, setCsrf, useApi, useSave, type S } from '@/api/client'
+import { switchSession, useApi, useSave, type S } from '@/api/client'
 import { usePrefs, useT } from '@/i18n'
 import { Logo } from '@/Shell'
 import { Button, ErrorNote, Field, Input, Notice, Scale } from '@/ui'
@@ -11,11 +11,7 @@ export function Auth() {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [form, setForm] = useState({ email: '', password: '', display_name: '' })
   const failure = new URLSearchParams(location.search).get('error')
-  const enter = useSave<S['SessionOut']>([], (s) => {
-    setCsrf(s.csrf_token)
-    queryClient.clear()
-    queryClient.setQueryData(['/auth/session'], s)
-  })
+  const enter = useSave<S['SessionOut']>([], switchSession)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const { email, password, display_name } = form

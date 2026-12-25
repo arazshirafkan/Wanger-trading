@@ -1,0 +1,24 @@
+# Adds HTTPS in front of the stack. Needs WANGER_DOMAIN in .env and ports 80/443 reachable.
+#   docker compose -f docker-compose.yml -f infrastructure/compose.production.yml up -d
+# Read docs/DEPLOYMENT.md first. Nothing in this repository deploys on its own.
+x-prod: &prod
+  WANGER_ENV: production
+  WANGER_PUBLIC_URL: https://${WANGER_DOMAIN:?set WANGER_DOMAIN}
+  WANGER_ALLOWED_ORIGINS: '["https://${WANGER_DOMAIN}"]'
+  WANGER_COOKIE_SECURE: "true"
+  WANGER_TRUSTED_PROXY_HOPS: "1"
+
+services:
+  migrate: { environment: *prod }
+  api: { environment: *prod }
+  worker: { environment: *prod }
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { WANGER_DOMAIN: "${WANGER_DOMAIN}" }
+    volumes: ["./infrastructure/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  caddy:

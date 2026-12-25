@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { BarChart3, Bell, BookOpenText, BriefcaseBusiness, CandlestickChart, ClipboardCheck, FileText, FlaskConical, Gauge, GraduationCap, History, LayoutDashboard, LogOut, Menu, Moon, NotebookPen, PlayCircle, Search, Settings as Cog, Sun } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { queryClient, useApi, useSave, type S } from './api/client'
+import { queryClient, switchSession, useApi, useSave, type S } from './api/client'
 import { usePrefs, useT } from './i18n'
 import { formatMoney, formatNumber, formatPrice, useDate } from './i18n/format'
 import { Dialog, Empty, IconButton, Load } from './ui'
@@ -93,7 +93,7 @@ export function Shell() {
   const [menu, setMenu] = useState(false)
   const main = useRef<HTMLElement>(null)
   const saveUser = useSave<S['UserOut']>([], (user) => queryClient.setQueryData<S['SessionOut']>(['/auth/session'], (s) => s && { ...s, user }))
-  const logout = useSave([], () => { queryClient.clear(); queryClient.setQueryData(['/auth/session'], null) })
+  const logout = useSave([], () => switchSession(null))
   useEffect(() => {
     setMenu(false) // eslint-disable-line react-hooks/set-state-in-effect -- the menu belongs to the page just left
     scrollTo(0, 0)

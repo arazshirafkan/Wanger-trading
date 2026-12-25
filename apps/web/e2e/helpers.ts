@@ -1,0 +1,52 @@
+import { expect, test as base, type Page } from '@playwright/test'
+
+/** Fails a test when the page logs an error, throws, or breaks the content security policy. */
+export const test = base.extend<{ clean: undefined }>({
+  clean: [
+    async ({ page }, use) => {
+      const problems: string[] = []
+      page.on('pageerror', (e) => problems.push(String(e)))
+      page.on('console', (m) => {
+        // A browser logs every 4xx response; those the app handles are asserted in the tests.
+        if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(m.text())
+      })
+      await use(undefined)
+      expect(problems).toEqual([])
+    },
+    { auto: true },
+  ],
+})
+export { expect }
+
+export const PASSWORD = 'correct-horse-9'
+let n = 0
+export const newEmail = () => `e2e-${Date.now()}-${process.pid}-${n++}@example.com`
+
+export async function register(page: Page, email = newEmail()) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New here? Create an account' }).click()
+  await page.getByLabel('Your name').fill('E2E Trader')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
+  return email
+}
+
+/** Calls the API with the browser's own session, for set-up that a test is not about. */
+export async function api<T>(page: Page, method: string, path: string, body?: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p, b]) => {
+      const session = await (await fetch('/api/v1/auth/session')).json()
+      const r = await fetch(`/api/v1${p}`, { method: m as string, headers: { 'content-type': 'application/json', 'x-csrf-token': session.csrf_token }, body: b === undefined ? undefined : JSON.stringify(b) })
+      if (!r.ok) throw new Error(`${m} ${p} -> ${r.status} ${await r.text()}`)
+      return r.status === 204 ? null : r.json()
+    },
+    [method, path, body] as const,
+  )
+}
+
+export async function instrument(page: Page, symbol: string) {
+  const list = await api<{ id: string; symbol: string }[]>(page, 'GET', '/instruments')
+  return list.find((i) => i.symbol === symbol)!.id
+}

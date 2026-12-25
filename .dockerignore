@@ -1,0 +1,16 @@
+**
+!apps/web
+!backend
+!migrations
+!packages/sdk
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!LICENSE
+**/node_modules
+**/dist
+**/__pycache__
+**/.env*
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo

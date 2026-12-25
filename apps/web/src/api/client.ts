@@ -52,6 +52,14 @@ export const queryClient = new QueryClient({
   },
 })
 
+/** Enter or leave an account and forget everything cached for the previous one. */
+export function switchSession(session: S['SessionOut'] | null) {
+  // The session query itself must stay: the app observes it, and clear() would cut that link.
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== '/auth/session' })
+  if (session) setCsrf(session.csrf_token)
+  queryClient.setQueryData(['/auth/session'], session)
+}
+
 /** GET as a query. The path is the cache key, so `invalidate` works by path prefix. */
 export function useApi<T>(path: string | null, options: Partial<UseQueryOptions<T, ApiError>> = {}) {
   return useQuery<T, ApiError>({ queryKey: [path], queryFn: () => request<T>('GET', path!), enabled: path !== null, ...options })

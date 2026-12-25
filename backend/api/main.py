@@ -177,7 +177,7 @@ def _serve_spa(app: FastAPI, root: Path) -> None:
     if not index.is_file():
         raise RuntimeError(f"WANGER_STATIC_DIR has no index.html: {root}")
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(path: str) -> Response:
         if path.startswith("api/"):
             return _error(404, "not_found", "not found")

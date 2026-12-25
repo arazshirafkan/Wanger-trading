@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { queryClient, useApi, useSave, type S } from '@/api/client'
+import { queryClient, switchSession, useApi, useSave, type S } from '@/api/client'
 import type { SystemStatus } from '@/api/types'
 import { useSession } from '@/App'
 import { usePrefs, useT } from '@/i18n'
@@ -88,7 +88,7 @@ function DataPrivacy() {
   const [open, setOpen] = useState(false)
   const [f, setF] = useState({ confirm: '', password: '' })
   const consent = useSave<S['UserOut']>(['/research'], (user) => queryClient.setQueryData<S['SessionOut']>(['/auth/session'], (s) => s && { ...s, user }))
-  const erase = useSave([], () => { queryClient.clear(); queryClient.setQueryData(['/auth/session'], null) })
+  const erase = useSave([], () => switchSession(null))
   return (
     <>
       <Card title={t('settings.ai')} note={t('settings.ai_note')}>
