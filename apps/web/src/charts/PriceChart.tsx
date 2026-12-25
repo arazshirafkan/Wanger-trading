@@ -78,7 +78,7 @@ export function PriceChart({ bars, levels = [], markers = [], line, height = 380
           ]} />
         </div>
       ) : (
-        <div ref={box} role="group" aria-label={label} dir="ltr" style={{ height }} />
+        <div ref={box} role="group" aria-label={label} dir="ltr" className="overflow-hidden" style={{ height }} />
       )}
     </figure>
   )
