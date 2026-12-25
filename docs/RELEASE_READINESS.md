@@ -8,7 +8,7 @@ Version 0.1.0, 25 December 2026.
 
 | Check | Result |
 |---|---|
-| Backend tests with real PostgreSQL and Redis | 253 passed |
+| Backend tests with real PostgreSQL and Redis | 255 passed |
 | Frontend unit tests | 16 passed |
 | Browser tests on the built application | 12 passed, among them the full twelve-step path |
 | Real market-data providers | 4 passed (Coinbase, Kraken, FRED, Frankfurter) |
@@ -43,8 +43,9 @@ A self-review of the code, not an independent one. Problems found and corrected 
 | Found | Correction |
 |---|---|
 | `TRUNCATE` bypassed the append-only protection | A statement trigger, migration 0003 |
-| Uploaded photos kept their location and camera data although the interface promised otherwise | Images are decoded and re-encoded; only pixels survive |
+| Uploaded photos kept their location and camera data although the interface promised otherwise | Metadata and appended data are removed. 833 random images stayed pixel-identical; damaged files are refused |
 | Several escape tests for the strategy sandbox passed without reaching the sandbox | Rewritten to attack the kernel filter directly |
+| The imaging library first used for that had a published vulnerability without a fix | CI refused the build; the library was removed, not exempted |
 
 Remaining limits are listed in [SECURITY.md](../SECURITY.md#known-limits).
 

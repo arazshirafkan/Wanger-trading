@@ -19,7 +19,7 @@ that button to appear.
 | Password guessing | Limits per address and per account; the same answer for unknown accounts | `test_rate_limit`, `test_login_does_not_reveal_accounts` |
 | Script injection | React escaping, no raw HTML, a content security policy that allows only own scripts | API and browser tests |
 | SQL injection | Bound parameters only | `test_sql_injection_is_data` |
-| Malicious uploads | Images are decoded and re-encoded, stored under generated names, limited in size | `test_only_real_images`, `test_path_traversal_and_size` |
+| Malicious uploads | Only real images, with everything but the picture removed; generated names; size limits | `test_only_real_images`, `test_path_traversal_and_size` |
 | Hostile strategy code | [Sandbox](docs/adr/0005-strategy-sandbox.md) | `test_escapes_never_succeed`, `test_kernel_filter_holds_when_the_screen_is_bypassed` |
 | Account takeover through Google | PKCE, `state`, `nonce`, no linking by matching email | mocked provider tests |
 | Private data to an AI provider | Consent per user; nothing is sent without it | mocked provider tests |

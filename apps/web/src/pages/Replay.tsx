@@ -111,7 +111,7 @@ export function ReplayPage() {
               <div className="grid gap-5">
                 <Review key={d.review?.updated_at ?? 'new'} r={d} />
                 <Card title={t('decisions.timeline')}><Timeline events={revealed ? d.events : d.events.filter((e) => e.at <= d.decided_at)} /></Card>
-                <Card title={t('replay.integrity')}><p className="flex items-start gap-2 text-sm">{d.integrity.verified ? <ShieldCheck size={18} className="shrink-0 text-up" aria-hidden /> : <ShieldX size={18} className="shrink-0 text-down" aria-hidden />}{d.integrity.verified ? t('replay.verified') : t('replay.tampered')}</p><p className="num mt-2 text-xs break-all text-muted">SHA-256 {d.integrity.hash}</p></Card>
+                <Card title={t('replay.integrity')}><p className="flex items-start gap-2 text-sm">{d.integrity.verified ? <ShieldCheck size={18} className="shrink-0 text-up" aria-hidden /> : <ShieldX size={18} className="shrink-0 text-down" aria-hidden />}{d.integrity.verified ? t('replay.verified') : t('replay.tampered')}</p><p className="num mt-2 !whitespace-normal text-xs break-all text-muted">SHA-256 {d.integrity.hash}</p></Card>
               </div>
             </div>
           </Page>

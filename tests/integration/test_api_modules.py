@@ -2,7 +2,6 @@ import io
 from decimal import Decimal as D
 
 import pytest
-from PIL import Image
 
 from tests.fixture_provider import DOWN, set_quote
 from tests.helpers import PNG, rules_strategy, trade
@@ -157,9 +156,7 @@ class TestJournal:
             "POST", f"/journal/trades/{t['id']}/attachments", files={"file": ("c.png", PNG, "image/png")}
         )
         r = api.get(f"/journal/attachments/{a['id']}")
-        # Re-encoded on upload: same picture, not the same bytes.
-        same = [Image.open(io.BytesIO(x)).convert("RGBA").tobytes() for x in (r.content, PNG)]
-        assert same[0] == same[1] and r.headers["x-content-type-options"] == "nosniff"
+        assert r.content == PNG and r.headers["x-content-type-options"] == "nosniff"
         api.req("DELETE", f"/journal/attachments/{a['id']}")
         api.get(f"/journal/attachments/{a['id']}", 404)
 

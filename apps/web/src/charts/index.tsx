@@ -75,7 +75,10 @@ export function LineChart({ x, series, formatX, formatY, label, height = 240, ba
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (step) { e.preventDefault(); setAt(Math.min(Math.max((at ?? x.length - 1) + step, 0), x.length - 1)) }
   }
-  const xLabels = [0, Math.floor(x.length / 2), x.length - 1]
+  // First, middle and last date by time; the middle one only where it has room.
+  const middle = x.reduce((best, v, i) => (Math.abs(v - (x0 + x1) / 2) < Math.abs(x[best]! - (x0 + x1) / 2) ? i : best), 0)
+  const xLabels = [{ i: 0, anchor: 'start' as const }, { i: middle, anchor: 'middle' as const }, { i: x.length - 1, anchor: 'end' as const }]
+    .filter(({ i, anchor }) => anchor !== 'middle' || Math.min(px(x[i]!) - left, width - 10 - px(x[i]!)) > 130)
   return (
     <Frame
       legend={series.length > 1 && series.map((s) => <span key={s.name} className="inline-flex items-center gap-1.5"><svg width="16" height="4" aria-hidden><line x1="0" x2="16" y1="2" y2="2" stroke={s.color} strokeWidth="2.5" strokeDasharray={s.dashed ? '4 3' : undefined} /></svg>{s.name}</span>)}
@@ -85,7 +88,7 @@ export function LineChart({ x, series, formatX, formatY, label, height = 240, ba
         <svg width={width} height={height} role="img" aria-label={label} tabIndex={0} onKeyDown={keys} onPointerMove={move} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} className="block touch-pan-y">
           {ticks.map((v) => <g key={v}><line x1={left} x2={width - 10} y1={py(v)} y2={py(v)} stroke="var(--grid)" /><text x={left - 6} y={py(v) + 3.5} textAnchor="end" fontSize="11" fill="var(--muted)" className="num">{formatY(v)}</text></g>)}
           {baseline !== undefined && <line x1={left} x2={width - 10} y1={py(baseline)} y2={py(baseline)} stroke="var(--line-strong)" strokeDasharray="2 3" />}
-          {xLabels.map((i, k) => <text key={k} x={px(x[i]!)} y={height - 6} textAnchor={k === 0 ? 'start' : k === 1 ? 'middle' : 'end'} fontSize="11" fill="var(--muted)">{`\u2068${formatX(x[i]!)}\u2069`}</text>)}
+          {xLabels.map(({ i, anchor }) => <text key={anchor} x={px(x[i]!)} y={height - 6} textAnchor={anchor} fontSize="11" fill="var(--muted)">{`\u2068${formatX(x[i]!)}\u2069`}</text>)}
           {split && split.at > x0 && split.at < x1 && <g><line x1={px(split.at)} x2={px(split.at)} y1={8} y2={height - 26} stroke="var(--brass)" strokeDasharray="4 3" /><text x={px(split.at) - 5} y={18} textAnchor="end" fontSize="11" fill="var(--brass)">{split.label}</text></g>}
           {series.map((s) => <path key={s.name} d={path(s.points)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeDasharray={s.dashed ? '5 4' : undefined} />)}
           {at !== null && <g><line x1={px(x[at]!)} x2={px(x[at]!)} y1={8} y2={height - 26} stroke="var(--line-strong)" />{series.map((s) => s.points[at] != null && <circle key={s.name} cx={px(x[at]!)} cy={py(s.points[at]!)} r="4" fill={s.color} stroke="var(--surface)" strokeWidth="2" />)}</g>}

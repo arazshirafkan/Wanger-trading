@@ -110,6 +110,10 @@ test('the whole path from sign-up to export', async ({ page }) => {
     await page.getByLabel('What you take from it').fill('Followed the plan')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByText('Saved')).toBeVisible()
+    await page.setViewportSize({ width: 360, height: 740 })
+    // Charts redraw to the new width a moment later.
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await page.setViewportSize({ width: 1280, height: 720 })
   })
 
   await test.step('12. export everything', async () => {

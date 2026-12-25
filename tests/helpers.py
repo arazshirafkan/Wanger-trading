@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import io
-
-from PIL import Image
+import base64
+import struct
+import zlib
 
 
 def decision(instrument_id: str, **kw) -> dict:
@@ -43,10 +43,31 @@ def trade(instrument_id: str, **kw) -> dict:
     }  # fmt: skip
 
 
-def _png() -> bytes:
-    out = io.BytesIO()
-    Image.new("RGB", (8, 8), "teal").save(out, "PNG")
-    return out.getvalue()
+def png(*extra: tuple[bytes, bytes]) -> bytes:
+    """An 8 x 8 grey picture, with extra chunks if wanted."""
+    chunks = [(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 0, 0, 0, 0)), *extra]
+    chunks += [(b"IDAT", zlib.compress(b"\0" + b"\x80" * 8 + (b"\0" + b"\x80" * 8) * 7)), (b"IEND", b"")]
+    packed = (struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d)) for k, d in chunks)
+    return b"\x89PNG\r\n\x1a\n" + b"".join(packed)
 
 
-PNG = _png()
+PNG = png()
+# Real 4 x 2 pictures made with an imaging library: camera "SecretCamera", a GPS entry and orientation 6.
+JPEG_WITH_EXIF = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/4QBaRXhpZgAATU0AKgAAAAgAAwEPAAIAAAANAAAAMgESAAMAAAABAAYAAIglAAQAAAAB"
+    "AAAAQAAAAABTZWNyZXRDYW1lcmEAAAABAAEAAgAAAAJOAAAAAAAAAP/bAEMAUDc8RjwyUEZBRlpVUF94yIJ4bm549a+5kcj/"
+    "///////////////////////////////////////////////////bAEMBVVpaeGl464KC6///////////////////////////"
+    "///////////////////////////////////////////////AABEIAAIABAMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAA"
+    "AAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKC"
+    "CQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOk"
+    "paanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAA"
+    "AAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEK"
+    "FiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqi"
+    "o6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AIqKKKzO"
+    "w//Z"
+)
+WEBP_WITH_EXIF = base64.b64decode(
+    "UklGRqAAAABXRUJQVlA4WAoAAAAIAAAAAwAAAQAAVlA4ICgAAACQAQCdASoEAAIAB0CWJaACdLoAA5gA/uUK+Cepco/+N48C"
+    "vJdjoAAARVhJRlIAAABNTQAqAAAACAADAQ8AAgAAAA0AAAAyARIAAwAAAAEABgAAiCUABAAAAAEAAABAAAAAAFNlY3JldENh"
+    "bWVyYQAAAAEAAQACAAAAAk4AAAAAAAAA"
+)
