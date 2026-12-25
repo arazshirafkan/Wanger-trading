@@ -73,6 +73,10 @@ def overview(user: CurrentUser, db: Db) -> dict[str, Any]:
     insights = db.scalars(
         select(LearningInsight).where(LearningInsight.user_id == user.id, ~LearningInsight.dismissed).limit(3)
     )
+    # The overview draws a small chart; a long history is thinned to every n-th point plus the last one.
+    curve = perf["equity_curve"]
+    step = len(curve) // 300 + 1
+    perf["equity_curve"] = [p for i, p in enumerate(curve) if (len(curve) - 1 - i) % step == 0]
     result = {
         "portfolios": folios,
         "paper_accounts": accounts,

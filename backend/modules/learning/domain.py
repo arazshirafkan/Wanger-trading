@@ -7,6 +7,7 @@ behaviour only; nothing here is a medical or psychological statement.
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -60,9 +61,16 @@ class Insight:
 
 
 def permutation_test(a: Sequence[float], b: Sequence[float], *, runs: int = 5000, seed: int = 11) -> float:
-    """Two-sided permutation test on the difference of means. No normality assumption."""
+    """Two-sided permutation test on the difference of means. No normality assumption.
+
+    With more than 1000 values and at least 100 on each side the permutation distribution is practically
+    normal with a known variance, so its closed form replaces the slow simulation.
+    """
     x, y = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     pooled, observed = np.concatenate([x, y]), abs(x.mean() - y.mean())
+    if len(pooled) > 1000 and min(len(x), len(y)) >= 100:
+        spread = float(pooled.std(ddof=1)) * math.sqrt(1 / len(x) + 1 / len(y))
+        return 1.0 if spread == 0 else max(2 * _NORMAL.cdf(-observed / spread), 1 / (runs + 1))
     rng = np.random.default_rng(seed)
     order = np.argsort(rng.random((runs, len(pooled))), axis=1)
     shuffled = pooled[order]
@@ -136,13 +144,16 @@ def _risk_after_loss(obs: Sequence[Observation]) -> list[Insight]:
     after_loss, after_win, ids = [], [], []
     ordered = sorted(obs, key=lambda o: o.opened_at)
     closed = sorted(obs, key=lambda o: o.closed_at)
+    closed_times = [c.closed_at for c in closed]
     for o in ordered:
         if o.risk_fraction is None:
             continue
-        prior = [c for c in closed if c.closed_at <= o.opened_at and c.id != o.id]
-        if not prior or prior[-1].net_pnl == 0:
+        i = bisect_right(closed_times, o.opened_at) - 1
+        if i >= 0 and closed[i].id == o.id:  # opened and closed at the same instant
+            i -= 1
+        if i < 0 or closed[i].net_pnl == 0:
             continue
-        if prior[-1].net_pnl < 0:
+        if closed[i].net_pnl < 0:
             after_loss.append(o.risk_fraction)
             ids.append(o.id)
         else:

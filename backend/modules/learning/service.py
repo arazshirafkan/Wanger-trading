@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from backend.core.errors import AppError
 from backend.core.money import canonical_json
@@ -45,22 +46,28 @@ LESSONS: list[dict[str, Any]] = [
 def observations(db: Session, user: User) -> list[domain.Observation]:
     profile = db.scalar(select(RiskProfile).where(RiskProfile.user_id == user.id, RiskProfile.is_default))
     out = []
-    for t in db.scalars(select(Trade).where(Trade.user_id == user.id, Trade.status == "closed")):
+    unused = (lazyload(Trade.executions), lazyload(Trade.tags), lazyload(Trade.attachments))
+    rates: dict[str, Decimal | None] = {}
+
+    def rate_from(currency: str) -> Decimal | None:
+        if profile and currency not in rates:
+            try:
+                rates[currency] = convert(db, currency, profile.currency).rate
+            except AppError:
+                rates[currency] = None
+        return rates.get(currency)
+
+    query = select(Trade).where(Trade.user_id == user.id, Trade.status == "closed").options(*unused)
+    for t in db.scalars(query):
         assert t.closed_at is not None and t.net_pnl is not None
         risk_fraction = None
         if profile and t.stop_loss is not None and t.fx_rate is not None:
-            try:
-                rate = convert(db, t.base_currency, profile.currency).rate
+            rate = rate_from(t.base_currency)
+            if rate is not None:
+                distance = abs(t.entry_price - t.stop_loss)
                 risk_fraction = float(
-                    abs(t.entry_price - t.stop_loss)
-                    * t.quantity
-                    * t.multiplier
-                    * t.fx_rate
-                    * rate
-                    / profile.account_equity
+                    distance * t.quantity * t.multiplier * t.fx_rate * rate / profile.account_equity
                 )
-            except AppError:
-                risk_fraction = None
         out.append(
             domain.Observation(
                 id=str(t.id), opened_at=t.opened_at, closed_at=t.closed_at, net_pnl=t.net_pnl,

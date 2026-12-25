@@ -6,7 +6,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from backend.modules.identity.models import User
 from backend.modules.journal.models import Trade
@@ -48,7 +48,8 @@ def closed_trade(t: Trade, tz: ZoneInfo) -> domain.ClosedTrade:
 
 def load(db: Session, user: User, filters: dict[str, Any]) -> tuple[list[domain.ClosedTrade], dict[str, int]]:
     """Closed trades in base currency plus counts of what had to be left out."""
-    rows = list(db.scalars(trade_query(user.id, {**filters, "status": "closed"})))
+    unused = (lazyload(Trade.executions), lazyload(Trade.tags), lazyload(Trade.attachments))
+    rows = list(db.scalars(trade_query(user.id, {**filters, "status": "closed"}).options(*unused)))
     usable = [t for t in rows if t.fx_rate is not None and t.base_currency == user.base_currency]
     tz = ZoneInfo(user.timezone)
     missing = {

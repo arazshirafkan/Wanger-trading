@@ -134,12 +134,18 @@ def set_tags(db: Session, user_id: uuid.UUID, trade: Trade, names: Sequence[str]
     trade.tags = [found[n] for n in wanted]
 
 
+def check_room(db: Session, user_id: uuid.UUID, adding: int = 1) -> None:
+    count = db.scalar(select(func.count()).select_from(Trade).where(Trade.user_id == user_id)) or 0
+    check_count(db, user_id, "journal_trades", count + adding - 1)
+
+
 def create_trade(
     db: Session, user: User, instrument: Instrument, data: dict[str, Any], *, fills: Sequence[Fill] = (),
-    tags: Sequence[str] = (), source: str = "manual",
+    tags: Sequence[str] = (), source: str = "manual", bulk: bool = False,
 ) -> Trade:  # fmt: skip
-    count = db.scalar(select(func.count()).select_from(Trade).where(Trade.user_id == user.id)) or 0
-    check_count(db, user.id, "journal_trades", count)
+    """``bulk`` is for importers, which check the plan limit once and flush in batches themselves."""
+    if not bulk:
+        check_room(db, user.id)
     _strategy(db, user.id, data.get("strategy_id"))
     if fills:
         data = {**data, **summarise_fills(data["direction"], fills)}
@@ -147,15 +153,17 @@ def create_trade(
         if data.get(key) is None:
             raise ValidationError("required", f"{key} is required", field=key)
     trade = Trade(
-        user_id=user.id, instrument_id=instrument.id, instrument=instrument, multiplier=instrument.spec.multiplier,
+        id=uuid.uuid4(), user_id=user.id, instrument_id=instrument.id, instrument=instrument, multiplier=instrument.spec.multiplier,
         quote_currency=instrument.quote_currency, base_currency=user.base_currency, source=source, status="open",
         executions=[Execution(side=f.side, quantity=f.quantity, price=f.price, fee=f.fee, executed_at=f.executed_at) for f in fills],
         **data,
     )  # fmt: skip
     recompute(db, trade, user.base_currency)
     db.add(trade)
-    set_tags(db, user.id, trade, tags)
-    db.flush()
+    if tags:
+        set_tags(db, user.id, trade, tags)
+    if not bulk:
+        db.flush()
     if trade.status == "closed" and instrument.source_id:
         enqueue(db, "trade_enrich", trade_id=trade.id)
     return trade

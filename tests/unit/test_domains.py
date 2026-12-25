@@ -10,7 +10,7 @@ from pydantic import ValidationError as PydanticError
 from backend.core.config import Settings
 from backend.core.money import canonical_json, floor_to_step, plain
 from backend.modules.decisions.domain import Context, Limits, Plan, UserRule, assess
-from backend.modules.learning.domain import Observation, detect
+from backend.modules.learning.domain import Observation, detect, permutation_test
 from backend.modules.market_data import calendars
 from backend.modules.market_regime import domain as regime
 from backend.modules.risk.domain import CostModel, InstrumentSpec
@@ -286,3 +286,15 @@ class TestConfig:
     def test_fixture_market_is_refused_in_development(self):
         with pytest.raises(PydanticError):
             Settings(env="development", market_data_fixture=True)
+
+
+def test_large_sample_permutation_matches_simulation():
+    """The closed form used above 1000 values must agree with an independent simulation."""
+    rng = np.random.default_rng(3)
+    for shift in (0.08, 0.12):
+        a, b = rng.exponential(1, 300) + shift, rng.exponential(1, 900)
+        pooled = np.concatenate([a, b])
+        shuffled = pooled[np.argsort(rng.random((4000, len(pooled))), axis=1)]
+        simulated = np.abs(shuffled[:, :300].mean(axis=1) - shuffled[:, 300:].mean(axis=1))
+        expected = float((simulated >= abs(a.mean() - b.mean())).mean())
+        assert permutation_test(a, b) == pytest.approx(expected, abs=0.02)

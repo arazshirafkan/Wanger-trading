@@ -9,9 +9,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-REQUIRED = """README.md ROADMAP.md ARCHITECTURE.md SECURITY.md CONTRIBUTING.md LICENSE CHANGELOG.md docs/PRD.md
-docs/API_CONTRACT.md docs/DATABASE_SCHEMA.md docs/TESTING.md docs/DEPLOYMENT.md docs/OPERATIONS.md
-docs/MARKET_DATA_SPEC.md docs/RISK_ENGINE_SPEC.md docs/AI_POLICY.md .env.example""".split()
+REQUIRED = [
+    "README.md",
+    "ROADMAP.md",
+    "ARCHITECTURE.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "docs/PRD.md",
+    "docs/API_CONTRACT.md",
+    "docs/DATABASE_SCHEMA.md",
+    "docs/TESTING.md",
+    "docs/DEPLOYMENT.md",
+    "docs/OPERATIONS.md",
+    "docs/MARKET_DATA_SPEC.md",
+    "docs/RISK_ENGINE_SPEC.md",
+    "docs/AI_POLICY.md",
+    ".env.example",
+]
 
 
 def slug(heading: str) -> str:

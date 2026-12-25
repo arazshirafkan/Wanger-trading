@@ -1,10 +1,13 @@
+import io
 import re
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from backend.core.config import get_settings
 from backend.core.errors import ValidationError
+from backend.modules.journal import attachments
 from tests.fixture_provider import set_quote
 from tests.helpers import PNG, decision, rules_strategy, trade
 
@@ -267,6 +270,23 @@ class TestUploads:
             f"/api/v1/journal/trades/{t['id']}/attachments", files={"file": ("x.png", data, "image/png")}
         )
         assert r.status_code == 422, r.text
+
+    @pytest.mark.parametrize("kind", ["JPEG", "PNG", "WEBP"])
+    def test_metadata_and_appended_data_are_removed(self, kind):
+        exif = Image.Exif()
+        exif[0x010F] = "SecretCamera"
+        exif.get_ifd(0x8825)[1] = "N"
+        raw = io.BytesIO()
+        Image.new("RGB", (4, 2), "red").save(raw, kind, exif=exif)
+        assert b"SecretCamera" in raw.getvalue()
+        out = attachments.clean(raw.getvalue() + b"<script>payload</script>")
+        assert out is not None
+        assert b"SecretCamera" not in out[0] and b"payload" not in out[0]
+        image = Image.open(io.BytesIO(out[0]))
+        assert image.size == (4, 2) and not dict(image.getexif())
+
+    def test_truncated_image_is_refused(self):
+        assert attachments.clean(PNG[: len(PNG) // 2]) is None
 
     def test_path_traversal_and_size(self, api):
         t = api.post("/journal/trades", trade(api.instrument("BTC-USD")))

@@ -304,6 +304,8 @@ def commit(
         )
     created: dict[str, Instrument] = {}
     imported = 0
+    if pending := sum(not (r.errors or r.duplicate) for r in rows):
+        service.check_room(db, user.id, pending)
     for row in rows:
         if row.errors or row.duplicate:
             continue
@@ -326,6 +328,7 @@ def commit(
                 {**v, "import_id": batch.id, "import_key": row.key},
                 tags=tags,
                 source="import",
+                bulk=True,
             )
         except AppError as exc:  # abort everything: an import is all-or-nothing
             raise ValidationError(

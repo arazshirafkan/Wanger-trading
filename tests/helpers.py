@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import io
+
+from PIL import Image
+
 
 def decision(instrument_id: str, **kw) -> dict:
     return {
@@ -39,4 +43,10 @@ def trade(instrument_id: str, **kw) -> dict:
     }  # fmt: skip
 
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+def _png() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(out, "PNG")
+    return out.getvalue()
+
+
+PNG = _png()

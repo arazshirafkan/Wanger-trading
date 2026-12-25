@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,8 @@ def main() -> None:
     command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
     with session_factory().begin() as db:
         seed(db)
+    # uvicorn repeats the signal after its own shutdown; without a handler that would skip the clean-up below.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     worker = subprocess.Popen([sys.executable, "-m", "backend.workers.main"], cwd=ROOT)
     try:
         uvicorn.run("backend.api.main:app", port=int(PORT), log_level="warning")

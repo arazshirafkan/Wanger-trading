@@ -82,7 +82,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - *checkout
-      - run: sh scripts/init-env.sh && docker compose up --build --detach --wait --wait-timeout 180 api worker
+      - name: Build and start the stack as the README says
+        run: sh scripts/init-env.sh && docker compose up --build --detach
       - name: The stack is ready and serves the application
         run: |
           for _ in $(seq 30); do curl -fsS localhost:8000/ready | tee ready.json; grep -q '"worker":"ok"' ready.json && break; sleep 2; done
