@@ -139,3 +139,11 @@ def set_quote(
         Decimal(ask),
         Decimal(volume) if volume else None,
     )
+    # Forget the cached quote, so the next read asks the provider.
+    from sqlalchemy import delete
+
+    from backend.core.db import session_factory
+    from backend.modules.market_data.models import Quote
+
+    with session_factory().begin() as db:
+        db.execute(delete(Quote))

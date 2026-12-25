@@ -14,7 +14,7 @@ from backend.api.deps import CurrentUser, Db
 from backend.core.config import get_settings
 from backend.core.errors import NotFoundError, ValidationError
 from backend.core.money import jsonable
-from backend.core.platform_models import audit
+from backend.core.platform_models import allow_purge, audit
 from backend.core.schemas import Currency, Dec, In, NonNegDec, Ok, Out, Page, PosDec, UtcDatetime
 from backend.core.storage import storage
 from backend.modules.entitlements.service import consume
@@ -237,6 +237,7 @@ def delete_trade(trade_id: uuid.UUID, user: CurrentUser, db: Db) -> Ok:
     audit(
         db, user.id, "trade.deleted", "trade", trade.id, symbol=trade.instrument.symbol, net_pnl=trade.net_pnl
     )
+    allow_purge(db)  # the trade's own edit history goes with it
     db.delete(trade)
     db.commit()
     for key in keys:

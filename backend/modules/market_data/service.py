@@ -228,9 +228,18 @@ def _valid(c: ProviderCandle) -> bool:
 
 
 def _ingest(
-    db: Session, instrument: Instrument, timeframe: str, start: datetime, end: datetime
+    db: Session,
+    instrument: Instrument,
+    timeframe: str,
+    start: datetime,
+    end: datetime,
+    coverage_mode: str = "extend",
 ) -> str | None:
-    """Fetch, validate and upsert a range in its own transaction. Returns an error or None."""
+    """Fetch, validate and upsert a range in its own transaction. Returns an error or None.
+
+    Coverage is one contiguous range ending at ``fetched_at``. ``extend`` grows it, ``reset`` replaces it, and
+    ``detached`` leaves it alone because the fetched range does not touch it.
+    """
     provider = provider_for(instrument)
     now = utcnow()
     span = timedelta(seconds=TIMEFRAMES[timeframe])
@@ -280,18 +289,19 @@ def _ingest(
                     where=(Candle.is_closed.is_(False)) | (Candle.close != new.close) | (Candle.high != new.high) | (Candle.low != new.low) | (Candle.open != new.open),
                 )
             )  # fmt: skip
-        coverage = insert(CandleCoverage).values(
-            instrument_id=instrument.id, timeframe=timeframe, start_ts=start, fetched_at=now
-        )
-        own.execute(
-            coverage.on_conflict_do_update(
-                index_elements=["instrument_id", "timeframe"],
-                set_={
-                    "start_ts": func.least(CandleCoverage.start_ts, coverage.excluded.start_ts),
-                    "fetched_at": now,
-                },
+        if coverage_mode != "detached":
+            coverage = insert(CandleCoverage).values(
+                instrument_id=instrument.id, timeframe=timeframe, start_ts=start, fetched_at=now
             )
-        )
+            first: Any = coverage.excluded.start_ts
+            if coverage_mode == "extend":
+                first = func.least(CandleCoverage.start_ts, first)
+            own.execute(
+                coverage.on_conflict_do_update(
+                    index_elements=["instrument_id", "timeframe"],
+                    set_={"start_ts": first, "fetched_at": now},
+                )
+            )
         own.add(
             IngestionJob(**job, status="succeeded", rows=len(rows), rejected_rows=len(fetched) - len(good))
         )
@@ -336,14 +346,22 @@ def get_candles(
     coverage = db.get(CandleCoverage, (instrument.id, timeframe), populate_existing=True)
     if refresh:
         ttl = max(min(span / 4, timedelta(minutes=10)), timedelta(seconds=10))
+        # One old trade must not download every minute bar between then and now.
+        budget = max((end - start) * 2, span * MAX_BARS)
         if coverage is None or start < coverage.start_ts:
-            error = _ingest(
-                db, instrument, timeframe, start, now if coverage is None else max(coverage.fetched_at, end)
-            )
+            until = now if coverage is None else max(coverage.fetched_at, end)
+            if until - start <= budget:
+                error = _ingest(db, instrument, timeframe, start, until)
+            else:
+                error = _ingest(db, instrument, timeframe, start, min(end + span, now), "detached")
         elif end > coverage.fetched_at - span and now - coverage.fetched_at > ttl:
-            error = _ingest(
-                db, instrument, timeframe, floor_time(coverage.fetched_at, timeframe) - span * 2, now
-            )
+            since = floor_time(coverage.fetched_at, timeframe) - span * 2
+            if now - since <= budget:
+                error = _ingest(db, instrument, timeframe, since, now)
+            elif now - start <= budget:
+                error = _ingest(db, instrument, timeframe, start, now, "reset")
+            else:
+                error = _ingest(db, instrument, timeframe, start, min(end + span, now), "detached")
         coverage = db.get(CandleCoverage, (instrument.id, timeframe), populate_existing=True)
     query = select(Candle).where(
         Candle.instrument_id == instrument.id,
