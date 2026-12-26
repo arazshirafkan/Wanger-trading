@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { queryClient, switchSession, useApi, useSave, type S } from './api/client'
 import { usePrefs, useT } from './i18n'
 import { formatMoney, formatNumber, formatPrice, useDate } from './i18n/format'
+import { Failure } from './Failure'
 import { Palette } from './Palette'
 import { Dialog, Empty, IconButton, Load } from './ui'
 
@@ -126,7 +127,7 @@ export function Shell() {
           <IconButton label={t('nav.logout')} onClick={() => logout.mutate({ path: '/auth/logout' })}><LogOut size={18} className="rtl:-scale-x-100" /></IconButton>
         </header>
         <main id="main" ref={main} tabIndex={-1} className="outline-none">
-          <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">{t('common.loading')}</p>}><Outlet /></Suspense>
+          <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">{t('common.loading')}</p>}><Failure where={pathname}><Outlet /></Failure></Suspense>
         </main>
         <footer className="mx-auto flex max-w-[1400px] items-start gap-2 px-4 pb-8 text-xs text-muted md:px-6"><BookOpenText size={14} className="mt-0.5 shrink-0" aria-hidden /><p className="prose-w">{t('app.disclaimer')}</p></footer>
       </div>

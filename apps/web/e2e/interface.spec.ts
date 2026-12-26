@@ -102,3 +102,21 @@ test('the keyboard jumps to a page or an instrument', async ({ page }) => {
   await expect(page).toHaveURL(/\/market\?i=/)
   await expect(page.getByText('Ether / US dollar', { exact: true })).toBeVisible()
 })
+
+test('a tab left open during a release loads the new version, and a broken page says so', async ({ page, clean }) => {
+  await page.goto('/')
+  let gone = 0
+  await page.route(/assets\/Scanner-.*\.js/, (r) => (gone++ < 1 ? r.fulfill({ status: 404, body: '' }) : r.continue()))
+  await page.getByRole('link', { name: 'Scanner', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Scanner', level: 1 })).toBeVisible()
+  expect(gone).toBeGreaterThan(1)
+
+  await page.route(/assets\/Journal-.*\.js/, (r) => r.fulfill({ status: 404, body: '' }))
+  await page.getByRole('link', { name: 'Trading journal' }).click()
+  await expect(page.getByRole('alert')).toContainText('This page stopped working')
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
+  const missing = /dynamically imported module|Importing a module script failed|MIME type/
+  expect(clean.filter((p) => !missing.test(p))).toEqual([])
+  clean.length = 0
+})

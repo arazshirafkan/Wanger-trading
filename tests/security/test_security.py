@@ -469,3 +469,20 @@ def test_metrics_need_their_token_and_hold_no_identifiers(api, monkeypatch):
     assert 'route="/journal/trades/{trade_id}",status="404"' in text
     assert unknown not in text
     assert "wanger_database_up 1" in text and 'wanger_jobs{status="failed"} 0' in text
+
+
+def test_a_part_of_an_older_release_is_missing_not_a_page(database, tmp_path):
+    from fastapi import FastAPI
+
+    from backend.api.main import _serve_spa
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<p>app</p>")
+    (tmp_path / "assets" / "new.js").write_text("1")
+    app = FastAPI()
+    _serve_spa(app, tmp_path)
+    with TestClient(app) as c:
+        assert c.get("/assets/new.js").status_code == 200
+        assert c.get("/assets/old.js").status_code == 404
+        assert c.get("/journal").text == "<p>app</p>"
+        assert "root:" not in c.get("/..%2f..%2f..%2f..%2fetc/passwd").text

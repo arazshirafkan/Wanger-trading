@@ -1,7 +1,7 @@
 import { errors, expect, test as base, type Page } from '@playwright/test'
 
 /** Fails a test when the page logs an error, throws, or breaks the content security policy. */
-export const test = base.extend<{ clean: undefined }>({
+export const test = base.extend<{ clean: string[] }>({
   clean: [
     async ({ page, browserName }, use) => {
       if (browserName === 'firefox') {
@@ -15,16 +15,16 @@ export const test = base.extend<{ clean: undefined }>({
           })
       }
       const problems: string[] = []
-      page.on('pageerror', (e) => problems.push(String(e)))
+      // WebKit blames "access control" for its own requests that were cut off by leaving a page. To the application's own
+      // address that cannot be the reason, and the other engines would report a real one.
+      const left = (text: string) => browserName === 'webkit' && /cannot load http[: /]+localhost:8100\/.* due to access control checks\.$/.test(text)
+      page.on('pageerror', (e) => { if (!left(String(e))) problems.push(String(e)) })
       page.on('console', (m) => {
         // A browser logs every 4xx response; those the app handles are asserted in the tests.
         // Firefox also reports fonts whose download was cancelled by leaving the page (NS_BINDING_ABORTED).
-        // WebKit blames "access control" for its own requests cut off by leaving a page. To the application's own address
-        // that cannot be the reason, and the other engines would report a real one.
-        const left = browserName === 'webkit' && /cannot load http:\/? ?\/?\/localhost:8100\/.* due to access control checks\.$/.test(m.text())
-        if (m.type() === 'error' && !left && !/Failed to load resource|downloadable font: .*status=2152398850/.test(m.text())) problems.push(m.text())
+        if (m.type() === 'error' && !left(m.text()) && !/Failed to load resource|downloadable font: .*status=2152398850/.test(m.text())) problems.push(m.text())
       })
-      await use(undefined)
+      await use(problems) // a test that causes an error on purpose checks it and takes it out
       expect(problems).toEqual([])
     },
     { auto: true },

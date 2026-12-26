@@ -4,6 +4,9 @@ export default {
     paper_only: 'Paper trading only',
     paper_note: 'Orders here are simulated. Nothing is sent to an exchange or broker.',
     disclaimer: 'Wanger helps you examine decisions. It does not give investment advice, and no result here predicts or guarantees a future one.',
+    failed: 'This page stopped working',
+    failed_body: 'Nothing you saved is lost. Reload the page; if it happens again, choose another page and tell the operator.',
+    reload: 'Reload',
   },
   nav: {
     label: 'Main navigation',

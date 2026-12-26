@@ -208,7 +208,10 @@ def _serve_spa(app: FastAPI, root: Path) -> None:
         if path.startswith("api/"):
             return _error(404, "not_found", "not found")
         target = (root / path).resolve()
-        if path and target.is_relative_to(root) and target.is_file():
+        found = bool(path) and target.is_relative_to(root) and target.is_file()
+        if path.startswith("assets/") and not found:
+            return _error(404, "not_found", "not found")  # part of an older release, not a page
+        if found:
             cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
             return FileResponse(target, headers={"cache-control": cache})
         return FileResponse(index, headers={"cache-control": "no-cache"})
