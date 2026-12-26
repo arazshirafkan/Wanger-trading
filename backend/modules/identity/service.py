@@ -48,6 +48,7 @@ def register(db: Session, email: str, password: str, display_name: str, locale: 
         display_name=display_name,
         locale=locale,
         timezone=timezone,
+        calendar="persian" if locale == "fa" else "gregorian",
     )
     db.add(user)
     db.flush()

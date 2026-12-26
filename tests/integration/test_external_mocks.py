@@ -235,6 +235,19 @@ class TestAi:
         assert len(model.prompts) == 2
         assert m["citations"], "facts are still shown"
 
+    def test_sources_in_their_own_field(self, api, model):
+        good = '{"facts": [{"text": "The last price is 49,995.", "sources": ["F1"]}]}'
+        model.answers = [
+            good,
+            good.replace("F1", "F2"),
+            good.replace('["F1"]', "[]"),
+            good.replace("F1", "F99"),
+        ]
+        assert ask(api)["content"]["statements"][0]["cites"] == ["F1"]
+        assert ask(api)["content"]["notice"] == "ai_output_rejected"  # wrong source, then none
+        enum = model.prompts[0]["response_format"]["json_schema"]["schema"]["properties"]["facts"]["items"]
+        assert "F1" in enum["properties"]["sources"]["items"]["enum"]
+
     def test_right_number_beside_the_wrong_fact_is_rejected(self, api, model):
         model.answers = ['{"facts": ["The change was 49,995 [F2]."]}'] * 2
         assert ask(api)["content"]["notice"] == "ai_output_rejected"

@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr | None = None
     ai_model: str | None = None
     ai_is_local: bool = False
-    ai_timeout_seconds: float = 90.0
+    ai_timeout_seconds: float = 180.0  # a small model without a graphics card needs about a minute
     ai_max_output_tokens: int = 1500
     ai_input_cost_per_mtok: float = 0.0
     ai_output_cost_per_mtok: float = 0.0

@@ -80,10 +80,14 @@ def parse_and_check(
         items = data.get(section, []) if isinstance(data, dict) else None
         if not isinstance(items, list):
             return None, "bad_shape"
-        for text in items[:12]:
+        for item in items[:12]:
+            # Servers without structured output may answer with plain strings that cite as "[F1]".
+            text, sources = (item.get("text"), item.get("sources")) if isinstance(item, dict) else (item, [])
+            if not isinstance(sources, list) or not all(isinstance(k, str) for k in sources):
+                return None, "bad_shape"
             if not isinstance(text, str) or not text.strip() or len(text) > 1200:
                 return None, "bad_shape"
-            cites = [k.strip() for group in _CITE.findall(text) for k in group.split(",")]
+            cites = sources + [k.strip() for group in _CITE.findall(text) for k in group.split(",")]
             cites += _BARE.findall(_CITE.sub(" ", text))
             if unknown := [c for c in cites if c not in numbers]:
                 return None, f"unknown_citation:{unknown[0]}"

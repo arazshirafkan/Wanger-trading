@@ -160,3 +160,8 @@ def test_a_changed_server_key_locks_nobody_out_for_good(make_user, monkeypatch):
     monkeypatch.setattr(get_settings(), "secret_key", SecretStr("another-secret-key-with-enough-length"))
     login(api, email, PASSWORD, 401, code=code(setup["secret"], 1))
     login(api, email, PASSWORD, code=codes[0])
+
+
+def test_persian_accounts_start_with_the_persian_calendar(api):
+    body = {"email": "fa-calendar@example.com", "password": PASSWORD, "display_name": "x", "locale": "fa"}
+    assert anonymous(api, "/auth/register", body, 201)["user"]["calendar"] == "persian"
