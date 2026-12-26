@@ -483,6 +483,7 @@ def test_a_part_of_an_older_release_is_missing_not_a_page(database, tmp_path):
     _serve_spa(app, tmp_path)
     with TestClient(app) as c:
         assert c.get("/assets/new.js").status_code == 200
-        assert c.get("/assets/old.js").status_code == 404
+        old = c.get("/assets/old.js")
+        assert (old.status_code, old.headers["cache-control"]) == (404, "no-store")
         assert c.get("/journal").text == "<p>app</p>"
         assert "root:" not in c.get("/..%2f..%2f..%2f..%2fetc/passwd").text

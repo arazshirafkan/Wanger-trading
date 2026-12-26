@@ -64,7 +64,7 @@ function Notifications() {
   const unread = list.data?.unread ?? 0
   return (
     <>
-      <IconButton label={t('nav.notifications', { n: unread })} onClick={() => setOpen(true)} className="relative">
+      <IconButton label={t('nav.notifications', { n: unread })} onClick={() => { setOpen(true); void list.refetch() }} className="relative">
         <Bell size={18} />
         {unread > 0 && <span className="num absolute end-1 top-1 rounded-full bg-primary px-1 text-[10px] leading-4 text-inverse">{unread > 99 ? '99+' : unread}</span>}
       </IconButton>

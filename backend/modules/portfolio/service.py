@@ -222,10 +222,11 @@ def rebalance(
 
     rows, turnover, cash_after = trades(whole)
     reserve = ZERO
-    for _ in range(10):
+    for attempt in range(20):
         if cash_after >= 0 or portfolio.cash < 0:
             break
-        reserve -= cash_after  # the fees must be paid from somewhere, so slightly less is invested
+        # The fees must be paid from somewhere, so slightly less is invested. Growing steps get past rounded quantities.
+        reserve -= cash_after * 2**attempt
         rows, turnover, cash_after = trades(whole - reserve)
 
     def statistics(key: str) -> dict[str, Any] | None:

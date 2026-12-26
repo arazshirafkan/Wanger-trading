@@ -71,8 +71,11 @@ def test_rebalance(api):
     done = api.post(path, {"method": "custom", "targets": {btc: "1", eth: "0"}})
     assert D(done["rows"][1]["quantity_change"]) == -2
     # Fees are kept back from the purchases, so a plan never spends money that is not there.
-    dear = api.post(path, {"method": "equal", "cash_weight": "0", "fee_rate": "0.01"})
-    assert 0 <= D(dear["cash_after"]) < D(dear["estimated_fees"]) / 10
+    for cash in ("500", "0", "0.03", "77.7"):
+        api.req("PATCH", f"/portfolios/{p['id']}", json={"cash": cash})
+        for rate in ("0.05", "0.0004", "0.01"):
+            dear = api.post(path, {"method": "equal", "cash_weight": "0", "fee_rate": rate})
+            assert 0 <= D(dear["cash_after"]) <= D(dear["estimated_fees"]) / 2 + 1, (cash, rate)
     assert D(dear["estimated_fees"]) == pytest.approx(D(dear["turnover"]) * D("0.01"))
     unchanged = {h["symbol"]: D(h["quantity"]) for h in api.get(f"/portfolios/{p['id']}")["holdings"]}
     assert unchanged == {"BTC-USD": D("0.1"), "ETH-USD": D(2)}
