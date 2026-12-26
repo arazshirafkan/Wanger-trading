@@ -35,6 +35,14 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     google_issuer: str = "https://accounts.google.com"
 
+    # Outgoing email for confirming addresses and resetting passwords. Any SMTP server.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None
+
     twelve_data_api_key: SecretStr | None = None
     market_data_fixture: bool = False
     provider_timeout_seconds: float = 12.0
@@ -73,6 +81,10 @@ class Settings(BaseSettings):
         return bool(self.google_client_id and self.google_client_secret)
 
     @property
+    def email_enabled(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
+
+    @property
     def ai_enabled(self) -> bool:
         return bool(self.ai_base_url and self.ai_model)
 
@@ -98,6 +110,8 @@ class Settings(BaseSettings):
                 problems.append("WANGER_ALLOWED_ORIGINS must all use https")
             if not self.rate_limit_enabled:
                 problems.append("WANGER_RATE_LIMIT_ENABLED must be true")
+            if self.email_enabled and self.smtp_security == "none":
+                problems.append("WANGER_SMTP_SECURITY must be starttls or tls")
             if problems:
                 raise ValueError("insecure production configuration: " + "; ".join(problems))
         return self

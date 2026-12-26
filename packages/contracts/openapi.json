@@ -759,6 +759,22 @@
     "title": "CitationOut",
     "type": "object"
    },
+   "CodeIn": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {
+      "maxLength": 40,
+      "minLength": 6,
+      "title": "Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "CodeIn",
+    "type": "object"
+   },
    "CommitIn": {
     "additionalProperties": false,
     "properties": {
@@ -1718,6 +1734,34 @@
     "title": "DecisionOut",
     "type": "object"
    },
+   "DisableIn": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {
+      "maxLength": 40,
+      "minLength": 6,
+      "title": "Code",
+      "type": "string"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "DisableIn",
+    "type": "object"
+   },
    "DismissIn": {
     "additionalProperties": false,
     "properties": {
@@ -1730,6 +1774,21 @@
      "dismissed"
     ],
     "title": "DismissIn",
+    "type": "object"
+   },
+   "EmailIn": {
+    "additionalProperties": false,
+    "properties": {
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email"
+    ],
+    "title": "EmailIn",
     "type": "object"
    },
    "ExecutionIn": {
@@ -2536,6 +2595,18 @@
    "LoginIn": {
     "additionalProperties": false,
     "properties": {
+     "code": {
+      "anyOf": [
+       {
+        "maxLength": 40,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     },
      "email": {
       "format": "email",
       "title": "Email",
@@ -3136,6 +3207,25 @@
     "title": "ParameterOut",
     "type": "object"
    },
+   "PasswordConfirmIn": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     }
+    },
+    "title": "PasswordConfirmIn",
+    "type": "object"
+   },
    "PasswordIn": {
     "additionalProperties": false,
     "properties": {
@@ -3613,6 +3703,10 @@
    },
    "ProvidersOut": {
     "properties": {
+     "email": {
+      "title": "Email",
+      "type": "boolean"
+     },
      "google": {
       "title": "Google",
       "type": "boolean"
@@ -3629,7 +3723,8 @@
     "required": [
      "password",
      "registration",
-     "google"
+     "google",
+     "email"
     ],
     "title": "ProvidersOut",
     "type": "object"
@@ -3769,6 +3864,22 @@
     "title": "ReasonIn",
     "type": "object"
    },
+   "RecoveryCodes": {
+    "properties": {
+     "codes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Codes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "codes"
+    ],
+    "title": "RecoveryCodes",
+    "type": "object"
+   },
    "RegisterIn": {
     "additionalProperties": false,
     "properties": {
@@ -3875,6 +3986,27 @@
      "content"
     ],
     "title": "ReportOut",
+    "type": "object"
+   },
+   "ResetIn": {
+    "additionalProperties": false,
+    "properties": {
+     "new_password": {
+      "title": "New Password",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 100,
+      "minLength": 20,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "new_password"
+    ],
+    "title": "ResetIn",
     "type": "object"
    },
    "ReviewIn": {
@@ -4461,8 +4593,20 @@
       "title": "Csrf Token",
       "type": "string"
      },
+     "email_verified": {
+      "title": "Email Verified",
+      "type": "boolean"
+     },
      "has_password": {
       "title": "Has Password",
+      "type": "boolean"
+     },
+     "recovery_codes_left": {
+      "title": "Recovery Codes Left",
+      "type": "integer"
+     },
+     "two_factor": {
+      "title": "Two Factor",
       "type": "boolean"
      },
      "user": {
@@ -4472,7 +4616,10 @@
     "required": [
      "user",
      "csrf_token",
-     "has_password"
+     "has_password",
+     "email_verified",
+     "two_factor",
+     "recovery_codes_left"
     ],
     "title": "SessionOut",
     "type": "object"
@@ -5091,6 +5238,22 @@
      "shocks"
     ],
     "title": "StressIn",
+    "type": "object"
+   },
+   "TokenIn": {
+    "additionalProperties": false,
+    "properties": {
+     "token": {
+      "maxLength": 100,
+      "minLength": 20,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "TokenIn",
     "type": "object"
    },
    "TradeIn": {
@@ -6054,6 +6217,24 @@
     "title": "TransferIn",
     "type": "object"
    },
+   "TwoFactorStart": {
+    "properties": {
+     "secret": {
+      "title": "Secret",
+      "type": "string"
+     },
+     "uri": {
+      "title": "Uri",
+      "type": "string"
+     }
+    },
+    "required": [
+     "secret",
+     "uri"
+    ],
+    "title": "TwoFactorStart",
+    "type": "object"
+   },
    "UploadOut": {
     "properties": {
      "columns": {
@@ -6663,6 +6844,47 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/v1/auth/email/verify": {
+   "post": {
+    "operationId": "verify_email_api_v1_auth_email_verify_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TokenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Verify Email",
+    "tags": [
+     "identity"
+    ]
+   }
+  },
   "/api/v1/auth/login": {
    "post": {
     "operationId": "login_api_v1_auth_login_post",
@@ -6830,6 +7052,89 @@
      }
     },
     "summary": "Oidc Start",
+    "tags": [
+     "identity"
+    ]
+   }
+  },
+  "/api/v1/auth/password/forgot": {
+   "post": {
+    "description": "Answers the same for unknown addresses.",
+    "operationId": "forgot_password_api_v1_auth_password_forgot_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Forgot Password",
+    "tags": [
+     "identity"
+    ]
+   }
+  },
+  "/api/v1/auth/password/reset": {
+   "post": {
+    "operationId": "reset_password_api_v1_auth_password_reset_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reset Password",
     "tags": [
      "identity"
     ]
@@ -9543,6 +9848,129 @@
     ]
    }
   },
+  "/api/v1/me/2fa/confirm": {
+   "post": {
+    "operationId": "confirm_two_factor_api_v1_me_2fa_confirm_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecoveryCodes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm Two Factor",
+    "tags": [
+     "identity"
+    ]
+   }
+  },
+  "/api/v1/me/2fa/disable": {
+   "post": {
+    "operationId": "disable_two_factor_api_v1_me_2fa_disable_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DisableIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Disable Two Factor",
+    "tags": [
+     "identity"
+    ]
+   }
+  },
+  "/api/v1/me/2fa/start": {
+   "post": {
+    "operationId": "start_two_factor_api_v1_me_2fa_start_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordConfirmIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TwoFactorStart"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start Two Factor",
+    "tags": [
+     "identity"
+    ]
+   }
+  },
   "/api/v1/me/audit": {
    "get": {
     "operationId": "audit_trail_api_v1_me_audit_get",
@@ -9604,6 +10032,27 @@
      }
     },
     "summary": "Delete Account",
+    "tags": [
+     "identity"
+    ]
+   }
+  },
+  "/api/v1/me/email/verify": {
+   "post": {
+    "operationId": "send_verification_api_v1_me_email_verify_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Send Verification",
     "tags": [
      "identity"
     ]

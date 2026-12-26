@@ -1,4 +1,4 @@
-"""Accepts model output only when every number and citation in it is backed by the fact sheet."""
+"""Accepts model output only when every citation exists and every number comes from the facts cited beside it."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ SECTIONS = ("facts", "interpretation", "speculation")
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫٪", "01234567890123456789.%")
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?\d[\d,٬]*(?:\.\d+)?")
 _CITE = re.compile(r"\[(F\d+(?:\s*,\s*F\d+)*)\]")
+_BARE = re.compile(r"(?<![\w\[])F\d+(?!\w)")  # "F1 shows ..." is a citation too
 _PROMISES = re.compile(
     r"guarantee[ds]?\b|risk[- ]free|sure (?:profit|win)|certain to (?:rise|fall)|تضمین|سود قطعی|بدون ریسک",
     re.I,
@@ -31,7 +32,7 @@ def _collect(value: Any, out: set[Decimal]) -> None:
             out.add(abs(Decimal(raw.replace(",", "").replace("−", "-"))))
 
 
-def _supported(text: str, allowed: set[Decimal]) -> str | None:
+def _unsupported(text: str, allowed: set[Decimal]) -> str | None:
     """Return the first number that is not a (rounded or percent) form of an allowed value."""
     cleaned = _CITE.sub(" ", text).translate(_DIGITS)
     for raw in _NUMBER.findall(cleaned):
@@ -60,11 +61,11 @@ def parse_and_check(
         data = json.loads(match.group(0))
     except ValueError:
         return None, "not_json"
-    keys = {f["key"] for f in facts}
-    allowed: set[Decimal] = set()
+    numbers: dict[str, set[Decimal]] = {}
     for f in facts:
-        _collect({k: v for k, v in f.items() if k != "key"}, allowed)
-    _collect(question, allowed)
+        _collect({k: v for k, v in f.items() if k != "key"}, numbers.setdefault(f["key"], set()))
+    asked: set[Decimal] = set()
+    _collect(question, asked)
     out: list[dict[str, Any]] = []
     for section in SECTIONS:
         items = data.get(section, []) if isinstance(data, dict) else None
@@ -74,11 +75,13 @@ def parse_and_check(
             if not isinstance(text, str) or not text.strip() or len(text) > 1200:
                 return None, "bad_shape"
             cites = [k.strip() for group in _CITE.findall(text) for k in group.split(",")]
-            if unknown := [c for c in cites if c not in keys]:
+            cites += _BARE.findall(_CITE.sub(" ", text))
+            if unknown := [c for c in cites if c not in numbers]:
                 return None, f"unknown_citation:{unknown[0]}"
             if section == "facts" and not cites:
                 return None, "uncited_fact"
-            if (bad := _supported(text, allowed)) is not None:
+            # A right number beside the wrong fact is still a wrong statement.
+            if (bad := _unsupported(text, asked.union(*(numbers[c] for c in cites)))) is not None:
                 return None, f"unsupported_number:{bad}"
             if _PROMISES.search(text):
                 return None, "promise"

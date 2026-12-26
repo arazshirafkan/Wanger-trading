@@ -34,6 +34,12 @@ The overlay's syntax and the Caddy file have been validated. **It has not been r
 2. Register `<WANGER_PUBLIC_URL>/api/v1/auth/oidc/google/callback` as the redirect URI.
 3. Put the client id and secret in `WANGER_GOOGLE_CLIENT_ID` and `WANGER_GOOGLE_CLIENT_SECRET` in `.env`, never in Git.
 
+## Email (optional)
+
+Any SMTP server works. Set the `WANGER_SMTP_*` values from [.env.example](../.env.example); production requires an
+encrypted connection. New accounts then receive a link to confirm their address, and *Forgot your password?* appears on
+the sign-in page. Messages are sent by the worker and retried. Make sure `WANGER_PUBLIC_URL` is right: the links use it.
+
 ## Free hosting
 
 Any always-on computer works. Free tiers that put services to sleep are not suitable: the worker must run constantly to

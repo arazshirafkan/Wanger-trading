@@ -8,6 +8,7 @@ import { ErrorNote, Toasts } from './ui'
 
 const page = <K extends string>(load: () => Promise<Record<NoInfer<K>, React.ComponentType>>, name: K) => lazy(async () => ({ default: (await load())[name] }))
 const Auth = page(() => import('./pages/Auth'), 'Auth')
+const EmailLink = page(() => import('./pages/Auth'), 'EmailLink')
 const Overview = page(() => import('./pages/Overview'), 'Overview')
 const Market = page(() => import('./pages/Market'), 'Market')
 const Decisions = page(() => import('./pages/Decisions'), 'Decisions')
@@ -80,8 +81,10 @@ export function App() {
   return (
     <BrowserRouter>
       <Suspense fallback={waiting}>
-        {session.data ? (
-          <Routes>
+        <Routes>
+          <Route path="reset" element={<EmailLink />} />
+          <Route path="verify" element={<EmailLink />} />
+          {session.data ? (
             <Route element={<Shell />}>
               <Route index element={<Overview />} />
               <Route path="market" element={<Market />} />
@@ -108,10 +111,10 @@ export function App() {
               <Route path="login" element={<Navigate to="/" replace />} />
               <Route path="*" element={<NotFound />} />
             </Route>
-          </Routes>
-        ) : (
-          <Routes><Route path="*" element={<Auth />} /></Routes>
-        )}
+          ) : (
+            <Route path="*" element={<Auth />} />
+          )}
+        </Routes>
       </Suspense>
       <Toasts />
     </BrowserRouter>

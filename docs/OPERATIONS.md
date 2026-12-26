@@ -44,11 +44,12 @@ This checks a restore beside the running database. To recover a lost server, sta
 
 ```sh
 docker compose exec api python -m backend.cli reset-password person@example.com   # also ends all sessions
+docker compose exec api python -m backend.cli disable-2fa person@example.com      # lost phone and recovery codes
 docker compose exec api python -m backend.cli set-plan person@example.com professional
 docker compose exec api python -m backend.cli sync-specs                          # refresh tick sizes and minimums
 ```
 
-Confirm who is asking before you reset a password.
+Confirm who is asking before you reset a password or switch off a second factor.
 
 ## When something is wrong
 
@@ -60,6 +61,7 @@ Confirm who is asking before you reset a password.
 | Backtest failed | The error is shown on the run | Correct the strategy or shorten the range |
 | "Python strategies are disabled" | Not Linux, or switched off | Use rules, or run on Linux |
 | Reconciliation shows a difference | A serious bug | Stop the worker, make a backup, report it |
+| Emails do not arrive | Wrong SMTP settings, or the provider refuses the sender | Settings → System shows failed jobs; the reason is in the worker's log |
 | Disk is full | Images or old backups | Move backups away; plans limit images per user |
 | 429 for everyone behind a proxy | All requests share the proxy's address | Set `WANGER_TRUSTED_PROXY_HOPS` to the number of proxies |
 
@@ -68,5 +70,6 @@ Confirm who is asking before you reset a password.
 1. Take the server off the network; keep the disk.
 2. Change `WANGER_SECRET_KEY` and the database password, and end all sessions with
    `docker compose exec postgres psql -U wanger -c 'DELETE FROM sessions'`.
-3. Replace the Google, Twelve Data and AI keys.
+   The new key also makes authenticator codes unreadable: people sign in with a recovery code and set it up again.
+3. Replace the Google, Twelve Data, SMTP and AI keys.
 4. Read `audit_logs` and the container logs, tell the people affected, and follow your legal duties.

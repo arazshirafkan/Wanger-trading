@@ -14,7 +14,7 @@ from backend.core.config import get_settings
 from backend.core.db import Base
 from backend.core.errors import AuthError, ConflictError, ForbiddenError, ValidationError
 from backend.core.money import jsonable
-from backend.core.platform_models import allow_purge, audit
+from backend.core.platform_models import allow_purge, audit, enqueue
 from backend.core.security import hash_password, hash_token, new_token, verify_password
 from backend.modules.identity.models import User, UserSession
 
@@ -52,6 +52,8 @@ def register(db: Session, email: str, password: str, display_name: str, locale: 
     db.add(user)
     db.flush()
     audit(db, user.id, "user.registered", "user", user.id)
+    if settings.email_enabled:
+        enqueue(db, "send_link", user_id=user.id, purpose="verify")
     return user
 
 
@@ -127,7 +129,7 @@ def delete_account(db: Session, user: User) -> list[str]:
     return keys
 
 
-EXPORT_SKIP = {"sessions", "entitlements"}
+EXPORT_SKIP = {"sessions", "email_tokens", "entitlements"}
 
 
 def export_account(db: Session, user: User) -> dict[str, Any]:

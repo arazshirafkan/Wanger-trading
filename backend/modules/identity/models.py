@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.core.db import Base, IdMixin, UpdatedMixin
@@ -23,6 +25,13 @@ class User(IdMixin, UpdatedMixin, Base):
     calendar: Mapped[str] = mapped_column(String(10), default="gregorian")
     experience: Mapped[str] = mapped_column(String(16), default="beginner")
     ai_external_consent_at: Mapped[datetime | None]
+    email_verified_at: Mapped[datetime | None]
+    totp_secret: Mapped[str | None] = mapped_column(
+        String(255)
+    )  # encrypted; active once totp_enabled_at is set
+    totp_enabled_at: Mapped[datetime | None]
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
+    recovery_hashes: Mapped[list[Any]] = mapped_column(JSONB, default=list)
 
 
 class Identity(IdMixin, Base):
@@ -45,3 +54,13 @@ class UserSession(IdMixin, Base):
     user_agent: Mapped[str | None] = mapped_column(String(300))
     provider: Mapped[str] = mapped_column(String(40), default="password")
     user: Mapped[User] = relationship(lazy="joined")
+
+
+class EmailToken(IdMixin, Base):
+    """A link sent by email. Only the hash of its secret is stored."""
+
+    __tablename__ = "email_tokens"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(10))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime]

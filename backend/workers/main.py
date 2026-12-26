@@ -28,7 +28,8 @@ from backend.core.db import session_factory
 from backend.core.logging import error_tracker, request_id_var, setup_logging
 from backend.core.platform_models import Job, WorkerHeartbeat
 from backend.modules.backtesting import service as backtests
-from backend.modules.identity.models import User, UserSession
+from backend.modules.identity.models import EmailToken, User, UserSession
+from backend.modules.identity.recovery import send_link
 from backend.modules.journal import service as journal
 from backend.modules.journal.models import ImportBatch
 from backend.modules.learning import service as learning
@@ -56,6 +57,7 @@ HANDLERS: dict[str, Callable[[Session, dict[str, Any]], None]] = {
     "backtest": lambda db, p: backtests.execute(db, uuid.UUID(p["run_id"])),
     "trade_enrich": lambda db, p: journal.enrich_trade(db, uuid.UUID(p["trade_id"])),
     "learning_refresh": _user_job(learning.refresh),
+    "send_link": lambda db, p: send_link(db, uuid.UUID(p["user_id"]), p["purpose"]),
     "rebase_trades": _user_job(journal.rebase_trades),
 }
 
@@ -161,6 +163,7 @@ def cleanup() -> None:
     now = utcnow()
     with session_factory().begin() as db:
         db.execute(delete(UserSession).where(UserSession.expires_at < now))
+        db.execute(delete(EmailToken).where(EmailToken.expires_at < now))
         db.execute(
             delete(Job).where(
                 Job.status.in_(("succeeded", "failed")), Job.finished_at < now - timedelta(days=14)

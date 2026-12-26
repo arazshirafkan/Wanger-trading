@@ -18,6 +18,7 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.core.clock import utcnow
 from backend.core.config import get_settings
 from backend.core.errors import AuthError, ConflictError, NotFoundError
 from backend.core.platform_models import audit
@@ -168,7 +169,8 @@ def resolve_user(db: Session, provider: OidcProvider, claims: dict[str, Any], li
         )
     if not get_settings().registration_enabled:
         raise AuthError("registration_disabled", "registration is disabled")
-    user = User(email=email, display_name=str(claims.get("name") or email.split("@")[0])[:80])
+    name = str(claims.get("name") or email.split("@")[0])[:80]
+    user = User(email=email, display_name=name, email_verified_at=utcnow())
     db.add(user)
     db.flush()
     db.add(Identity(user_id=user.id, provider=provider.id, subject=subject, email=email))

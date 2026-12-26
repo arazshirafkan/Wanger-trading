@@ -298,3 +298,13 @@ def test_large_sample_permutation_matches_simulation():
         simulated = np.abs(shuffled[:, :300].mean(axis=1) - shuffled[:, 300:].mean(axis=1))
         expected = float((simulated >= abs(a.mean() - b.mean())).mean())
         assert permutation_test(a, b) == pytest.approx(expected, abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [(59, "94287082"), (1111111109, "07081804"), (1234567890, "89005924"), (20000000000, "65353130")],
+)
+def test_time_codes_match_rfc_6238(seconds, expected):
+    from backend.modules.identity.twofactor import code_at
+
+    assert code_at(b"12345678901234567890", seconds // 30, 8) == expected

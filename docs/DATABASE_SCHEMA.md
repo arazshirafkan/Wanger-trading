@@ -10,6 +10,7 @@ created by the revisions in `migrations/versions`; this page explains what the t
 |---|---|---|
 | `users` | Accounts and preferences |  |
 | `identities` | External sign-in identities |  |
+| `email_tokens` | One-time links sent by email, hashed |  |
 | `sessions` | Signed-in sessions, token hashed |  |
 | `entitlements` | Plan and overrides per user |  |
 | `usage_records` | Daily use of metered limits |  |
@@ -122,7 +123,7 @@ created by the revisions in `migrations/versions`; this page explains what the t
 | Finished jobs | 14 days |
 | Download records | 30 days |
 | Unfinished CSV imports | The file's contents are removed after one day |
-| Expired sessions | Removed hourly |
+| Expired sessions and email links | Removed hourly |
 | `audit_logs` | Until the account is deleted |
 
 Deleting an account removes its rows and files at once. Backups made earlier still contain them until they expire, so

@@ -17,6 +17,8 @@ that button to appear.
 | Session theft in the browser | `HttpOnly`, `SameSite=Lax`, `Secure` in production; revoked on password change | `test_logout_and_password_change_revoke` |
 | Forged requests | A CSRF token bound to the session on every write | `test_csrf_is_required_and_bound_to_the_session` |
 | Password guessing | Limits per address and per account; the same answer for unknown accounts | `test_rate_limit`, `test_login_does_not_reveal_accounts` |
+| Stolen password | Optional second factor: RFC 6238 codes that work once, ten single-use recovery codes; the secret is encrypted | `test_second_factor` |
+| Stolen or guessed email link | One-time, hashed, valid for one hour (reset) or one day (address); the secret stays behind `#`, out of logs; a reset does not switch the second factor off | `test_password_reset`, `test_expired_link` |
 | Script injection | React escaping, no raw HTML, a content security policy that allows only own scripts | API and browser tests |
 | SQL injection | Bound parameters only | `test_sql_injection_is_data` |
 | Malicious uploads | Only real images, with everything but the picture removed; generated names; size limits | `test_only_real_images`, `test_path_traversal_and_size` |
@@ -31,9 +33,10 @@ Containers run as an unprivileged user with a read-only file system, no capabili
 ## Known limits
 
 - **Encryption at rest is the operator's job.** Encrypt the disk and the backups; the database holds plain data.
-- **There is no email service**, so addresses are not verified and there is no self-service password reset. An operator
-  resets a password with `python -m backend.cli reset-password`.
-- **There is no second factor** for password accounts.
+- **Email needs an SMTP server** that the operator configures. Without one, addresses are not verified and only an
+  operator can reset a password, with `python -m backend.cli reset-password`.
+- **An unconfirmed address does not limit an account.** Confirming shows that a reset link will reach the owner.
+- **The second factor covers password sign-in.** Google sign-in relies on Google's own.
 - **`style-src` allows inline styles**, which the chart library needs. Scripts are not affected.
 - **Rate limits count per process** when Redis is absent.
 - **The code has had no independent security review.** Arrange one before inviting the public.

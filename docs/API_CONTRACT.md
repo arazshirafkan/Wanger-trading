@@ -16,6 +16,8 @@ CI fails when it, or the web app's types, are out of date. In development, brows
 `POST /api/v1/auth/login` sets the session cookie and returns a `csrf_token`. Send the token as `x-csrf-token` on every
 `POST`, `PUT`, `PATCH` and `DELETE`. `GET /api/v1/auth/session` returns it again after a page reload.
 
+With two-step sign-in, a login without `code` answers 401 `mfa_required`; send the same request again with the code.
+
 ## Errors
 
 ```json

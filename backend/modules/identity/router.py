@@ -28,7 +28,7 @@ from backend.core.schemas import Currency, In, Ok, Out
 from backend.core.security import csrf_for
 from backend.core.storage import storage
 from backend.modules.entitlements import service as entitlements
-from backend.modules.identity import oidc, service
+from backend.modules.identity import oidc, recovery, service, twofactor
 from backend.modules.identity.models import Identity, User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["identity"])
@@ -52,6 +52,7 @@ class RegisterIn(In):
 class LoginIn(In):
     email: EmailStr
     password: str = Field(max_length=200)
+    code: str | None = Field(default=None, max_length=40)
 
 
 class UserOut(Out):
@@ -71,12 +72,49 @@ class SessionOut(Out):
     user: UserOut
     csrf_token: str
     has_password: bool
+    email_verified: bool
+    two_factor: bool
+    recovery_codes_left: int
 
 
 class ProvidersOut(Out):
     password: bool
     registration: bool
     google: bool
+    email: bool
+
+
+class EmailIn(In):
+    email: EmailStr
+
+
+class TokenIn(In):
+    token: str = Field(min_length=20, max_length=100)
+
+
+class ResetIn(TokenIn):
+    new_password: str
+
+
+class PasswordConfirmIn(In):
+    password: str | None = Field(default=None, max_length=200)
+
+
+class CodeIn(In):
+    code: str = Field(min_length=6, max_length=40)
+
+
+class DisableIn(CodeIn, PasswordConfirmIn):
+    pass
+
+
+class TwoFactorStart(Out):
+    secret: str
+    uri: str
+
+
+class RecoveryCodes(Out):
+    codes: list[str]
 
 
 class ProfileIn(In):
@@ -139,7 +177,12 @@ def _set_cookie(response: Response, token: str) -> None:
 
 def _session_out(user: User, token: str) -> SessionOut:
     return SessionOut(
-        user=UserOut.model_validate(user), csrf_token=csrf_for(token), has_password=bool(user.password_hash)
+        user=UserOut.model_validate(user),
+        csrf_token=csrf_for(token),
+        has_password=bool(user.password_hash),
+        email_verified=user.email_verified_at is not None,
+        two_factor=user.totp_enabled_at is not None,
+        recovery_codes_left=len(user.recovery_hashes),
     )
 
 
@@ -147,7 +190,10 @@ def _session_out(user: User, token: str) -> SessionOut:
 def auth_providers() -> ProvidersOut:
     s = get_settings()
     return ProvidersOut(
-        password=s.password_auth_enabled, registration=s.registration_enabled, google=s.google_enabled
+        password=s.password_auth_enabled,
+        registration=s.registration_enabled,
+        google=s.google_enabled,
+        email=s.email_enabled,
     )
 
 
@@ -168,9 +214,32 @@ def login(body: LoginIn, request: Request, response: Response, db: Db) -> Sessio
     ):
         raise RateLimitedError("rate_limited", "too many attempts")
     user = service.authenticate(db, body.email, body.password)
+    twofactor.require(db, user, body.code)
     token = service.start_session(db, user, "password", request.headers.get("user-agent"))
     _set_cookie(response, token)
     return _session_out(user, token)
+
+
+@router.post("/password/forgot", dependencies=[Depends(ip_limit("forgot", 10, 3600))])
+def forgot_password(body: EmailIn, db: Db) -> Ok:
+    """Answers the same for unknown addresses."""
+    # Quietly send at most three an hour to one address, so nobody's inbox can be flooded.
+    address = service.normalise_email(body.email)
+    if not get_settings().rate_limit_enabled or rate_limiter.hit(f"forgot:{address}", 3, 3600):
+        recovery.request_reset(db, address)
+    return Ok()
+
+
+@router.post("/password/reset", dependencies=[Depends(ip_limit("reset", 20, 3600))])
+def reset_password(body: ResetIn, db: Db) -> Ok:
+    recovery.reset_password(db, body.token, body.new_password)
+    return Ok()
+
+
+@router.post("/email/verify", dependencies=[Depends(ip_limit("verify", 20, 3600))])
+def verify_email(body: TokenIn, db: Db) -> Ok:
+    recovery.verify_email(db, body.token)
+    return Ok()
 
 
 @router.get("/session")
@@ -242,6 +311,38 @@ def update_profile(body: ProfileIn, user: CurrentUser, db: Db) -> UserOut:
 @me_router.post("/password")
 def change_password(body: PasswordIn, session: CurrentSession, db: Db) -> Ok:
     service.change_password(db, session.user, session.id, body.current_password, body.new_password)
+    return Ok()
+
+
+def _limit_codes(user: User) -> None:
+    if get_settings().rate_limit_enabled and not rate_limiter.hit(f"2fa:{user.id}", 10, 300):
+        raise RateLimitedError("rate_limited", "too many attempts")
+
+
+@me_router.post("/email/verify")
+def send_verification(user: CurrentUser, db: Db) -> Ok:
+    if get_settings().rate_limit_enabled and not rate_limiter.hit(f"verify:{user.id}", 3, 3600):
+        raise RateLimitedError("rate_limited", "too many attempts")
+    recovery.request_verification(db, user)
+    return Ok()
+
+
+@me_router.post("/2fa/start")
+def start_two_factor(body: PasswordConfirmIn, user: CurrentUser, db: Db) -> TwoFactorStart:
+    _limit_codes(user)
+    return TwoFactorStart(**twofactor.start(db, user, body.password))
+
+
+@me_router.post("/2fa/confirm")
+def confirm_two_factor(body: CodeIn, session: CurrentSession, db: Db) -> RecoveryCodes:
+    _limit_codes(session.user)
+    return RecoveryCodes(codes=twofactor.confirm(db, session.user, session, body.code))
+
+
+@me_router.post("/2fa/disable")
+def disable_two_factor(body: DisableIn, user: CurrentUser, db: Db) -> Ok:
+    _limit_codes(user)
+    twofactor.disable(db, user, body.password, body.code)
     return Ok()
 
 

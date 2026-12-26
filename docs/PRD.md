@@ -40,8 +40,8 @@ that lost is abandoned. Tools show prices and profits; few record what was known
 
 ## Not in version 1
 
-Real orders, broker connections, live automation, signals, social features, payments, push or email notifications, and
-native phone apps.
+Real orders, broker connections, live automation, signals, social features, payments, push notifications, emails
+about trades, and native phone apps.
 
 ## How success is measured
 

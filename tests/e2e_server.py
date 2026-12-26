@@ -12,13 +12,18 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+
+from tests import mail_sink
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE_URL = os.environ.get(
     "WANGER_TEST_DATABASE_URL", "postgresql+psycopg://wanger:wanger@localhost:5432/wanger_test"
 )
 PORT = os.environ.get("WANGER_E2E_PORT", "8100")
+# Emails land here as files; the browser tests read the links from them.
+MAIL = Path(tempfile.gettempdir()) / f"wanger-e2e-mail-{PORT}"
 os.environ.update(
     WANGER_ENV="test",
     WANGER_DATABASE_URL=f"{BASE_URL}_e2e",
@@ -28,6 +33,9 @@ os.environ.update(
     WANGER_PUBLIC_URL=f"http://localhost:{PORT}",
     WANGER_ALLOWED_ORIGINS=f'["http://localhost:{PORT}"]',
     WANGER_UPLOAD_DIR=tempfile.mkdtemp(prefix="wanger-e2e-"),
+    WANGER_SMTP_HOST="127.0.0.1",
+    WANGER_SMTP_SECURITY="none",
+    WANGER_SMTP_FROM="Wanger Trading <no-reply@example.com>",
     WANGER_WORKER_POLL_SECONDS="0.2",
     WANGER_PAPER_POLL_SECONDS="1",
     WANGER_LOG_LEVEL="WARNING",
@@ -55,6 +63,12 @@ def main() -> None:
     command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
     with session_factory().begin() as db:
         seed(db)
+    MAIL.mkdir(exist_ok=True)
+    os.environ["WANGER_SMTP_PORT"] = str(
+        mail_sink.start(
+            lambda m: (MAIL / f"{m['To']}-{time.time_ns()}.txt").write_text(m.get_content(), "utf-8") and None
+        )
+    )
     # uvicorn repeats the signal after its own shutdown; without a handler that would skip the clean-up below.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     worker = subprocess.Popen([sys.executable, "-m", "backend.workers.main"], cwd=ROOT)

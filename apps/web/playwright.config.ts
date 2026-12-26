@@ -11,7 +11,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { actionTimeout: 10_000, baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'en-US', timezoneId: 'UTC' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Local runs use Chromium; CI also runs the engines of Firefox and Safari.
+  projects: (process.env.WANGER_E2E_BROWSERS ?? 'chromium').split(',').map((name) => ({ name, use: { ...devices[{ firefox: 'Desktop Firefox', webkit: 'Desktop Safari' }[name] ?? 'Desktop Chrome'] } })),
   webServer: {
     command: `${process.env.WANGER_PYTHON ?? '.venv/bin/python'} -m tests.e2e_server`,
     cwd: '../..',

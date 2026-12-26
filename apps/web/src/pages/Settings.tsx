@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { encode } from 'uqr'
 import { queryClient, switchSession, useApi, useSave, type S } from '@/api/client'
 import type { SystemStatus } from '@/api/types'
 import { useSession } from '@/App'
@@ -36,6 +37,65 @@ function Profile() {
   )
 }
 
+/** Drawn as one path, so the content security policy needs no exception. Always dark on white: scanners expect it. */
+function QrCode({ text, label }: { text: string; label: string }) {
+  const { data, size } = encode(text, { border: 3 })
+  const d = data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join('')
+  return <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} className="w-48 rounded-md bg-white" shapeRendering="crispEdges"><path d={d} fill="#000" /></svg>
+}
+
+function TwoFactor() {
+  const { t } = useT()
+  const session = useSession().data!
+  const refresh = () => queryClient.refetchQueries({ queryKey: ['/auth/session'] })
+  const [password, setPassword] = useState('')
+  const [codeText, setCode] = useState('')
+  const [codes, setCodes] = useState<string[]>()
+  const clear = () => { setPassword(''); setCode('') }
+  const start = useSave<S['TwoFactorStart']>([], clear)
+  const confirm = useSave<S['RecoveryCodes']>(['/me'], (r) => { setCodes(r.codes); start.reset(); clear(); void refresh() })
+  const off = useSave(['/me'], () => { clear(); void refresh() })
+  const passwordField = <Field label={t('settings.current')}><Input required type="password" dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+  const codeField = <Field label={t('settings.mfa_code')} hint={session.two_factor ? t('auth.code_hint') : undefined}><Input required minLength={6} maxLength={40} dir="ltr" autoComplete="one-time-code" value={codeText} onChange={(e) => setCode(e.target.value)} /></Field>
+  return (
+    <Card title={t('settings.mfa')} note={t('settings.mfa_note')} actions={session.two_factor && <Badge tone="good">{t('settings.mfa_on')}</Badge>}>
+      {codes ? (
+        <div className="grid justify-items-start gap-3">
+          <h3 className="text-sm font-semibold">{t('settings.mfa_codes')}</h3>
+          <p className="text-sm text-muted">{t('settings.mfa_codes_note')}</p>
+          <ul className="num grid gap-1 text-sm sm:grid-cols-2 sm:gap-x-6" dir="ltr">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(codes.join('\n')).then(() => toast(t('settings.mfa_copied')))}>{t('settings.mfa_copy')}</Button>
+            <Button onClick={() => setCodes(undefined)}>{t('settings.mfa_saved')}</Button>
+          </div>
+        </div>
+      ) : session.two_factor ? (
+        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); off.mutate({ path: '/me/2fa/disable', body: { password, code: codeText } }) }}>
+          <p className="text-sm">{t('settings.mfa_left', { n: session.recovery_codes_left })}</p>
+          {passwordField}{codeField}
+          <ErrorNote error={off.error} />
+          <div><Button type="submit" variant="danger" busy={off.isPending}>{t('settings.mfa_off')}</Button></div>
+        </form>
+      ) : start.data ? (
+        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); confirm.mutate({ path: '/me/2fa/confirm', body: { code: codeText } }) }}>
+          <p className="text-sm">{t('settings.mfa_scan')}</p>
+          <QrCode text={start.data.uri} label={t('settings.mfa_qr')} />
+          <p className="text-sm">{t('settings.mfa_key')}: <code className="num !whitespace-normal break-all" dir="ltr">{start.data.secret}</code></p>
+          {codeField}
+          <ErrorNote error={confirm.error} />
+          <div><Button type="submit" busy={confirm.isPending}>{t('settings.mfa_confirm')}</Button></div>
+        </form>
+      ) : session.has_password ? (
+        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); start.mutate({ path: '/me/2fa/start', body: { password } }) }}>
+          {passwordField}
+          <ErrorNote error={start.error} />
+          <div><Button type="submit" busy={start.isPending}>{t('settings.mfa_start')}</Button></div>
+        </form>
+      ) : <p className="text-sm text-muted">{t('settings.mfa_need_password')}</p>}
+    </Card>
+  )
+}
+
 function Security() {
   const { t, code } = useT()
   const date = useDate()
@@ -47,6 +107,7 @@ function Security() {
   const audit = useApi<S['AuditOut'][]>('/me/audit')
   const password = useSave(['/me'], () => { setF({ current_password: '', new_password: '' }); void queryClient.refetchQueries({ queryKey: ['/auth/session'] }); toast(t('settings.password_changed')) })
   const act = useSave(['/me'])
+  const verify = useSave([], () => toast(t('settings.email_sent')))
   return (
     <>
       <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -59,6 +120,13 @@ function Security() {
             <div><Button type="submit" busy={password.isPending}>{t('settings.change')}</Button></div>
           </form>
         </Card>
+        <TwoFactor />
+        {(providers.data?.email || session.email_verified) && (
+          <Card title={t('settings.email_status')} actions={<Badge tone={session.email_verified ? 'good' : 'warn'}>{t(session.email_verified ? 'settings.email_ok' : 'settings.email_open')}</Badge>}>
+            <p className="text-sm break-all" dir="auto">{session.user.email}</p>
+            {!session.email_verified && <div className="mt-3 grid justify-items-start gap-2"><ErrorNote error={verify.error} /><Button variant="secondary" busy={verify.isPending} onClick={() => verify.mutate({ path: '/me/email/verify' })}>{t('settings.email_send')}</Button></div>}
+          </Card>
+        )}
         <Card title={t('settings.google')}>
           {providers.data && !providers.data.google ? <p className="text-sm text-muted">{t('settings.google_off')}</p> : (
             <>

@@ -24,6 +24,7 @@ class FakeServer:
     def __init__(self):
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.claims, self.forms, self.prompts, self.answers = {}, [], [], []
+        self.plain_only = False
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -64,6 +65,9 @@ class FakeServer:
                     self.send({"id_token": jwt.encode(outer.claims, outer.key, "RS256", {"kid": "k1"})})
                     return
                 outer.prompts.append(json.loads(raw))
+                if outer.plain_only and "response_format" in outer.prompts[-1]:
+                    self.send({"error": "unknown field"}, 400)
+                    return
                 answer = outer.answers.pop(0) if outer.answers else None
                 if answer is None:
                     self.send({"error": "down"}, 500)
@@ -230,6 +234,20 @@ class TestAi:
         assert m["content"]["notice"] == "ai_output_rejected" and m["content"]["statements"] is None
         assert len(model.prompts) == 2
         assert m["citations"], "facts are still shown"
+
+    def test_right_number_beside_the_wrong_fact_is_rejected(self, api, model):
+        model.answers = ['{"facts": ["The change was 49,995 [F2]."]}'] * 2
+        assert ask(api)["content"]["notice"] == "ai_output_rejected"
+
+    def test_citation_without_brackets_counts(self, api, model):
+        model.answers = ['{"facts": ["F1 shows a price of 49,995."]}']
+        assert ask(api)["content"]["statements"][0]["cites"] == ["F1"]
+
+    def test_server_without_structured_output(self, api, model):
+        model.plain_only = True
+        model.answers = ['{"interpretation": ["Fine."]}'] * 2
+        assert ask(api)["content"]["notice"] is None and ask(api)["content"]["notice"] is None
+        assert ["response_format" in p for p in model.prompts] == [True, False, False]
 
     def test_promises_are_rejected(self, api, model):
         model.answers = ['{"interpretation": ["This is a guaranteed win."]}'] * 2

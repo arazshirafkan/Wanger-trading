@@ -8,6 +8,7 @@ First complete version, 0.1.0. Not deployed or tagged yet.
 
 ### Added
 - Accounts with password sign-in and optional Google sign-in, sessions, data export and account deletion.
+- Address confirmation and password reset by email, and two-step sign-in with recovery codes.
 - Instrument registry and market data from Coinbase, Kraken, FRED and Twelve Data, with currency rates from Frankfurter.
 - Risk engine, decision guardian with personal rules, and locked decision snapshots.
 - Journal with CSV import and export, images and edit history; performance analysis.

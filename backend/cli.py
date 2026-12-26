@@ -17,6 +17,7 @@ from backend.modules.entitlements.models import Entitlement
 from backend.modules.entitlements.service import PLANS
 from backend.modules.identity.models import User, UserSession
 from backend.modules.identity.service import check_password_policy, normalise_email
+from backend.modules.identity.twofactor import clear as clear_second_factor
 from backend.modules.instruments.seed import seed
 from backend.modules.instruments.service import sync_specs
 
@@ -37,6 +38,8 @@ def main() -> None:
     openapi.add_argument("path", type=Path)
     reset = commands.add_parser("reset-password", help="set a password and end all sessions")
     reset.add_argument("email")
+    disable = commands.add_parser("disable-2fa", help="turn off two-step sign-in for a locked-out user")
+    disable.add_argument("email")
     plan = commands.add_parser("set-plan", help="assign a plan")
     plan.add_argument("email")
     plan.add_argument("plan", choices=sorted(PLANS))
@@ -64,6 +67,9 @@ def main() -> None:
             user.password_hash = hash_password(password)
             db.execute(delete(UserSession).where(UserSession.user_id == user.id))
             print("password changed")
+        elif args.command == "disable-2fa":
+            clear_second_factor(db, _user(db, args.email))
+            print("two-step sign-in is off")
         elif args.command == "set-plan":
             db.merge(Entitlement(user_id=_user(db, args.email).id, plan=args.plan, overrides={}))
             print("plan set")
