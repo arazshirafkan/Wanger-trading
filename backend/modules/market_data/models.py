@@ -82,6 +82,7 @@ class IngestionJob(IdMixin, Base):
     status: Mapped[str] = mapped_column(String(16))
     rows: Mapped[int] = mapped_column(default=0)
     rejected_rows: Mapped[int] = mapped_column(default=0)
+    duplicate_rows: Mapped[int] = mapped_column(default=0)
     error: Mapped[str | None] = mapped_column(String(300))
 
 

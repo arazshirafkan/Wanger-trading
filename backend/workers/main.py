@@ -27,6 +27,7 @@ from backend.core.config import get_settings
 from backend.core.db import session_factory
 from backend.core.logging import error_tracker, request_id_var, setup_logging
 from backend.core.platform_models import Job, WorkerHeartbeat
+from backend.modules.alerts import service as alerts
 from backend.modules.backtesting import service as backtests
 from backend.modules.identity.models import EmailToken, User, UserSession
 from backend.modules.identity.recovery import send_link
@@ -35,11 +36,18 @@ from backend.modules.journal.models import ImportBatch
 from backend.modules.learning import service as learning
 from backend.modules.market_data.service import prune
 from backend.modules.paper_trading.models import PaperAccount
-from backend.modules.paper_trading.service import holdings, run_engine, value_account
+from backend.modules.paper_trading.service import (
+    holdings,
+    record_equity,
+    run_engine,
+    thin_equity,
+    value_account,
+)
 from backend.modules.portfolio.models import Portfolio
 from backend.modules.portfolio.service import record_valuation, value_portfolio
 from backend.modules.risk.domain import exposure
 from backend.modules.risk.models import ExposureSnapshot
+from backend.modules.watchlists import scanner
 
 log = logging.getLogger("wanger.worker")
 JOB_TIMEOUT = timedelta(minutes=15)
@@ -58,6 +66,7 @@ HANDLERS: dict[str, Callable[[Session, dict[str, Any]], None]] = {
     "trade_enrich": lambda db, p: journal.enrich_trade(db, uuid.UUID(p["trade_id"])),
     "learning_refresh": _user_job(learning.refresh),
     "send_link": lambda db, p: send_link(db, uuid.UUID(p["user_id"]), p["purpose"]),
+    "alert_email": lambda db, p: alerts.send_email(db, uuid.UUID(p["event_id"])),
     "rebase_trades": _user_job(journal.rebase_trades),
 }
 
@@ -125,6 +134,37 @@ def paper_tick() -> None:
         log.info("paper engine", extra=result)
 
 
+def alert_tick() -> None:
+    result = alerts.run_round(session_factory())
+    if result["fired"] or result["failed"]:
+        log.info("alerts", extra=result)
+
+
+def scan_tick() -> None:
+    for timeframe in scanner.SCANNED:
+        result = scanner.refresh(timeframe)
+        if result["due"]:
+            log.info("scanner", extra={"timeframe": timeframe, **result})
+
+
+def equity_tick() -> None:
+    factory = session_factory()
+    with factory() as db:
+        accounts = list(db.scalars(select(PaperAccount.id).where(~PaperAccount.archived)))
+    for account_id in accounts:
+        try:
+            with factory.begin() as db:
+                account = db.scalar(
+                    select(PaperAccount)
+                    .where(PaperAccount.id == account_id)
+                    .with_for_update(skip_locked=True)
+                )
+                if account is not None:
+                    record_equity(db, account)
+        except Exception as exc:
+            error_tracker.capture(exc, task="paper_equity")
+
+
 def snapshot_valuations() -> None:
     """Daily portfolio values and exposure history."""
     factory = session_factory()
@@ -176,6 +216,7 @@ def cleanup() -> None:
         )
         db.execute(delete(WorkerHeartbeat).where(WorkerHeartbeat.beat_at < now - timedelta(days=1)))
         prune(db)
+        thin_equity(db)
 
 
 def _locked(name: str, fn: Callable[[], None]) -> None:
@@ -223,6 +264,9 @@ def main() -> None:
     threads = [
         every(20, "heartbeat", lambda: heartbeat(name)),
         every(settings.paper_poll_seconds, "paper", lambda: _locked("paper", paper_tick)),
+        every(settings.alert_poll_seconds, "alerts", lambda: _locked("alerts", alert_tick)),
+        every(60, "scanner", lambda: _locked("scanner", scan_tick)),
+        every(900, "equity", lambda: _locked("equity", equity_tick)),
         every(3600, "valuations", lambda: _locked("valuations", snapshot_valuations)),
         every(3600, "cleanup", lambda: _locked("cleanup", cleanup)),
         every(60, "requeue", requeue_abandoned),

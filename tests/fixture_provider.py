@@ -6,12 +6,15 @@ an exact quote, and ``DOWN`` makes a provider fail.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import math
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from backend.adapters.base import TIMEFRAMES, ProviderCandle, ProviderError, ProviderInstrument, ProviderQuote
+from backend.adapters.feeds import CoinbaseFeed, KrakenFeed
 from backend.adapters.market import CoinbaseProvider, FredProvider, KrakenProvider, TwelveDataProvider
 from backend.core.clock import utcnow
 
@@ -43,6 +46,20 @@ def _dec(x: float) -> Decimal:
 class FixtureProvider:
     def __init__(self, info) -> None:
         self.info = replace(info, requires_key=False)
+
+    def observations(self, series: str, start: date) -> list[tuple[date, Decimal]]:
+        self._check()
+        today = utcnow().date()
+        first = date(start.year, start.month, 1) if start.day > 1 else start
+        days = (first + timedelta(days=i) for i in range((today - first).days))
+        monthly = series in ("CPIAUCSL", "UNRATE")
+        # Fixture values: they rise by one hundredth a day from 100, or from 4 for rates.
+        base = 100 if series in ("CPIAUCSL", "DTWEXBGS") else 4
+        return [
+            (d, Decimal(base) + Decimal((d - date(2020, 1, 1)).days) / 100)
+            for d in days
+            if not monthly or d.day == 1
+        ]
 
     def _check(self) -> None:
         if self.info.id in DOWN:
@@ -82,6 +99,10 @@ class FixtureProvider:
         out, t = [], math.ceil(start.timestamp() / span) * span
         while t <= end.timestamp():
             a, b = price(symbol, t), price(symbol, t + span)
+            if self.info.price_kind == "reference":  # one price a day and no volume, like the real source
+                out.append(ProviderCandle(datetime.fromtimestamp(t, UTC), *(_dec(b),) * 4, None))
+                t += span
+                continue
             out.append(
                 ProviderCandle(
                     datetime.fromtimestamp(t, UTC),
@@ -121,6 +142,52 @@ def fixture_providers():
 
 def fixture_fx():
     return FixtureFx()
+
+
+class FixtureSocket:
+    """A venue that sends the fixture price of every subscribed symbol a few times a second."""
+
+    def __init__(self, url: str) -> None:
+        self.kraken = "kraken" in url
+        self.symbols: set[str] = set()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_) -> None:
+        return None
+
+    async def send(self, raw: str) -> None:
+        m = json.loads(raw)
+        names = m["params"]["symbol"] if self.kraken else m["product_ids"]
+        kind = m["method"] if self.kraken else m["type"]
+        self.symbols = self.symbols | set(names) if kind == "subscribe" else self.symbols - set(names)
+
+    async def recv(self) -> str:
+        await asyncio.sleep(0.1)
+        if not self.symbols:
+            return json.dumps({"type": "heartbeat", "channel": "heartbeat"})
+        name = sorted(self.symbols)[int(utcnow().timestamp() * 10) % len(self.symbols)]
+        now = utcnow()
+        last = price(name.replace("/", ""), now.timestamp()) * (1 + 0.0002 * math.sin(now.timestamp()))
+        bid, ask, ts = str(_dec(last * 0.9999)), str(_dec(last * 1.0001)), now.isoformat()
+        if self.kraken:
+            row = {"symbol": name, "last": str(_dec(last)), "bid": bid, "ask": ask, "timestamp": ts}
+            return json.dumps({"channel": "ticker", "type": "update", "data": [row]})
+        return json.dumps(
+            {
+                "type": "ticker",
+                "product_id": name,
+                "price": str(_dec(last)),
+                "best_bid": bid,
+                "best_ask": ask,
+                "time": ts,
+            }
+        )
+
+
+def fixture_feeds():
+    return [CoinbaseFeed(), KrakenFeed()], FixtureSocket
 
 
 def set_quote(

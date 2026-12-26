@@ -5,7 +5,8 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import uuid
-from datetime import datetime, time
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -66,21 +67,37 @@ def weights(db: Session, user_id: uuid.UUID) -> dict[str, int]:
     return {**domain.DEFAULT_WEIGHTS, **(row.weights if row else {})}
 
 
-def today_facts(db: Session, user: User, currency: str) -> tuple[Decimal | None, int, int]:
-    """(realised P&L today in ``currency`` or None if unknown, open trades, trades opened today)."""
-    zone = ZoneInfo(user.timezone)
-    midnight = datetime.combine(utcnow().astimezone(zone).date(), time(), zone)
-    realised: Decimal | None = ZERO
+def realised_since(db: Session, user: User, currency: str, since: datetime) -> Decimal | None:
+    """Realised P&L in ``currency``, or None when an exchange rate is missing."""
+    total = ZERO
     for pnl, quote in db.execute(
         select(func.sum(Trade.net_pnl), Trade.quote_currency)
-        .where(Trade.user_id == user.id, Trade.closed_at >= midnight)
+        .where(Trade.user_id == user.id, Trade.closed_at >= since)
         .group_by(Trade.quote_currency)
     ):
         try:
-            realised = (realised or ZERO) + (pnl or ZERO) * convert(db, quote, currency).rate
+            total += (pnl or ZERO) * convert(db, quote, currency).rate
         except UnavailableError:
-            realised = None
-            break
+            return None
+    return total
+
+
+@dataclass(frozen=True, slots=True)
+class TodayFacts:
+    realised: Decimal | None
+    realised_week: Decimal | None
+    open_trades: int
+    opened_today: int
+
+
+def today_facts(db: Session, user: User, currency: str) -> TodayFacts:
+    """The user's day begins at midnight in their own time zone; the week is that day and the six before it."""
+    zone = ZoneInfo(user.timezone)
+    today_date = utcnow().astimezone(zone).date()
+    midnight = datetime.combine(today_date, time(), zone)
+    week = datetime.combine(today_date - timedelta(days=6), time(), zone)
+    realised = realised_since(db, user, currency, midnight)
+    realised_week = realised_since(db, user, currency, week)
     open_count = (
         db.scalar(
             select(func.count()).select_from(Trade).where(Trade.user_id == user.id, Trade.status == "open")
@@ -95,7 +112,7 @@ def today_facts(db: Session, user: User, currency: str) -> tuple[Decimal | None,
         )
         or 0
     )
-    return realised, open_count, today
+    return TodayFacts(realised, realised_week, open_count, today)
 
 
 def _plan(t: TradeThesis) -> domain.Plan:
@@ -132,13 +149,13 @@ def assess(
     except UnavailableError:
         limitations.append("quote_unavailable")
     fx = convert(db, thesis.instrument.quote_currency, profile.currency)
-    realised, open_count, today = today_facts(db, user, profile.currency)
-    if realised is None:
+    facts = today_facts(db, user, profile.currency)
+    if facts.realised is None or facts.realised_week is None:
         limitations.append("daily_pnl_unknown")
     context = domain.Context(
         spec=domain_spec(thesis.instrument), equity=profile.account_equity, fx_rate=fx.rate, limits=risk.limits_of(profile),
-        costs=risk.costs_of(profile), now=utcnow(), market_price=market_price, realised_today=realised, open_positions=open_count,
-        trades_today=today, user_rules=active_rules(db, user.id),
+        costs=risk.costs_of(profile), now=utcnow(), market_price=market_price, realised_today=facts.realised, realised_week=facts.realised_week, open_positions=facts.open_trades,
+        trades_today=facts.opened_today, user_rules=active_rules(db, user.id),
     )  # fmt: skip
     return domain.assess(_plan(thesis), context, weights(db, user.id)), profile, context, limitations
 
@@ -221,7 +238,7 @@ def commit(db: Session, user: User, thesis: TradeThesis, acknowledge: bool) -> D
                 "limits": context.limits, "costs": context.costs,
             },
             "facts": {
-                "market_price": context.market_price, "realised_today": context.realised_today,
+                "market_price": context.market_price, "realised_today": context.realised_today, "realised_week": context.realised_week,
                 "open_positions": context.open_positions, "trades_today": context.trades_today, "fx_rate": context.fx_rate,
             },
             "user_rules": context.user_rules,

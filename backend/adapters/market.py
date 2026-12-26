@@ -67,6 +67,7 @@ def aggregate(candles: list[ProviderCandle], seconds: int) -> list[ProviderCandl
 class CoinbaseProvider(HttpSource):
     """Coinbase Exchange public REST API. No key required."""
 
+    pace = (5.0, 10)
     info = ProviderInfo(
         id="coinbase",
         name="Coinbase Exchange",
@@ -151,6 +152,7 @@ class CoinbaseProvider(HttpSource):
 class KrakenProvider(HttpSource):
     """Kraken public REST API, used for fiat pairs with real bid/ask. No key required."""
 
+    pace = (1.0, 8)
     info = ProviderInfo(
         id="kraken",
         name="Kraken",
@@ -237,6 +239,7 @@ class KrakenProvider(HttpSource):
 class FredProvider(HttpSource):
     """FRED public CSV download: daily closes of indices and commodities, one value per day."""
 
+    pace = (2.0, 8)
     info = ProviderInfo(
         id="fred",
         name="FRED, Federal Reserve Bank of St. Louis",
@@ -266,6 +269,10 @@ class FredProvider(HttpSource):
             return [(date.fromisoformat(d), _dec(v)) for d, v in reader if v not in ("", ".")]
 
         return _guard(parse)
+
+    def observations(self, series: str, start: date) -> list[tuple[date, Decimal]]:
+        """Raw values of an economic series; unlike prices they may be zero or negative."""
+        return self._series(series, start, utcnow().date())
 
     def get_instrument(self, symbol: str) -> ProviderInstrument:
         raise ProviderError("FRED series carry no trading metadata")
@@ -298,6 +305,7 @@ class FredProvider(HttpSource):
 class TwelveDataProvider(HttpSource):
     """Twelve Data: stocks and ETFs. Needs a free API key supplied by the operator."""
 
+    pace = (8 / 60, 8)
     info = ProviderInfo(
         id="twelve_data",
         name="Twelve Data",

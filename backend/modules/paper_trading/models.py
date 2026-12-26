@@ -29,7 +29,9 @@ class PaperAccount(IdMixin, Base):
 class PaperOrder(IdMixin, UpdatedMixin, Base):
     __tablename__ = "paper_orders"
     __table_args__ = (
-        CheckConstraint("side IN ('buy','sell') AND type IN ('market','limit','stop')", name="kind"),
+        CheckConstraint(
+            "side IN ('buy','sell') AND type IN ('market','limit','stop','stop_limit')", name="kind"
+        ),
         CheckConstraint(
             "quantity > 0 AND filled_quantity >= 0 AND filled_quantity <= quantity", name="quantity"
         ),
@@ -49,7 +51,7 @@ class PaperOrder(IdMixin, UpdatedMixin, Base):
     )
     client_key: Mapped[str | None] = mapped_column(String(64))
     side: Mapped[str] = mapped_column(String(4))
-    type: Mapped[str] = mapped_column(String(8))
+    type: Mapped[str] = mapped_column(String(10))
     quantity: Mapped[Money]
     filled_quantity: Mapped[Money] = mapped_column(default=Decimal(0))
     limit_price: Mapped[Money | None]
@@ -111,6 +113,19 @@ class PaperPosition(IdMixin, UpdatedMixin, Base):
     opened_at: Mapped[datetime]
     closed_at: Mapped[datetime | None]
     instrument: Mapped[Any] = relationship("Instrument", lazy="joined")
+
+
+class PaperEquityPoint(Base):
+    """Value of an account at a moment. ``deposits`` lets later deposits be told apart from profit."""
+
+    __tablename__ = "paper_equity"
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("paper_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    ts: Mapped[datetime] = mapped_column(primary_key=True)
+    equity: Mapped[Money]
+    balance: Mapped[Money]
+    deposits: Mapped[Money]
 
 
 class LedgerEntry(IdMixin, Base):

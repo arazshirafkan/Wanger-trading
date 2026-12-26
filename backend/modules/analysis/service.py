@@ -45,7 +45,7 @@ def _provenance(series: CandleSeries) -> dict[str, Any]:
     return {
         "source": series.source, "timeframe": series.timeframe, "freshness": series.freshness, "price_kind": series.price_kind,
         "fetched_at": series.fetched_at, "first_bar": closed[0].ts if closed else None, "last_bar": closed[-1].ts if closed else None,
-        "missing_bars": series.missing_bars, "expected_bars": series.expected_bars, "error": series.error,
+        "missing_bars": series.missing_bars, "expected_bars": series.expected_bars, "error": series.error, "fallback": series.fallback,
     }  # fmt: skip
 
 
@@ -55,7 +55,9 @@ def timeframe_rows(db: Session, instrument: Instrument, chosen: str) -> list[dic
     rows: list[dict[str, Any]] = []
     for name in [t for t in ("1h", "4h", "1d") if t in offered or t == chosen]:
         try:
-            series = get_candles(db, instrument, name, limit=HISTORY * (2 if name == "1d" else 1))
+            series = get_candles(
+                db, instrument, name, limit=HISTORY * (2 if name == "1d" else 1), allow_fallback=True
+            )
         except AppError as exc:
             rows.append({"timeframe": name, "score": None, "reason": exc.code})
             continue
@@ -84,7 +86,7 @@ def _row(name: str, found: dict[str, Any] | None) -> dict[str, Any]:
 
 def analyse(db: Session, instrument: Instrument, timeframe: str) -> dict[str, Any]:
     """The whole decision sheet, or ``status: insufficient_data`` instead of a guess."""
-    series = get_candles(db, instrument, timeframe, limit=HISTORY)
+    series = get_candles(db, instrument, timeframe, limit=HISTORY, allow_fallback=True)
     bars, has_range, has_volume = closed_bars(series)
     per_year = calendars.bars_per_year(instrument.exchange.calendar, TIMEFRAMES[timeframe])
     result = domain.analyse(bars, has_range=has_range, has_volume=has_volume, bars_per_year=per_year)
@@ -98,7 +100,7 @@ def analyse(db: Session, instrument: Instrument, timeframe: str) -> dict[str, An
     strength = None
     if (benchmark := benchmark_for(db, instrument)) is not None:
         try:
-            other = get_candles(db, benchmark, timeframe, limit=HISTORY)
+            other = get_candles(db, benchmark, timeframe, limit=HISTORY, allow_fallback=True)
             a, b = aligned(
                 [c for c in series.candles if c.is_closed], [c for c in other.candles if c.is_closed]
             )
@@ -166,10 +168,10 @@ def indicator_series(
     """Values for the chart. The forming bar is included and named, because its values still change."""
     specs = parse_specs(names)
     warmup = max((int(max(v, default=0)) * 4 for _, v in specs), default=0)
-    series = get_candles(db, instrument, timeframe, limit=min(limit + warmup, 4000))
+    series = get_candles(db, instrument, timeframe, limit=min(limit + warmup, 4000), allow_fallback=True)
     candles = series.candles
     has_range = series.price_kind == "ohlc"
-    has_volume = bool(candles) and all(c.volume is not None for c in candles)
+    has_volume = any(c.volume for c in candles) and all(c.volume is not None for c in candles)
     bars = ind.Bars.of(bars_dict(candles), TIMEFRAMES[timeframe])
     out = []
     for entry, values in specs:
@@ -196,7 +198,7 @@ def indicator_series(
 
 
 def volume_profile(db: Session, instrument: Instrument, timeframe: str, limit: int) -> dict[str, Any]:
-    series = get_candles(db, instrument, timeframe, limit=limit)
+    series = get_candles(db, instrument, timeframe, limit=limit, allow_fallback=True)
     bars, has_range, has_volume = closed_bars(series)
     profile = ind.volume_profile(bars.high, bars.low, bars.volume, 40) if has_range and has_volume else None
     reason = None if profile else "single_daily_price" if not has_range else "no_volume"

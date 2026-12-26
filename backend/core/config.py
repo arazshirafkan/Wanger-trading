@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     worker_poll_seconds: float = 2.0
     paper_poll_seconds: float = 15.0
+    alert_poll_seconds: float = 30.0
 
     static_dir: Path | None = None
 

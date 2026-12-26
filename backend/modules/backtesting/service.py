@@ -117,8 +117,15 @@ def _execute(db: Session, run: BacktestRun) -> None:
     # Thin long curves for storage; the last point is always kept.
     step = max(len(base.equity) // 1000, 1)
     first = bars["close"][0]
+    under = engine.underwater(base.equity, cfg.initial_capital)
+    extra["monthly_returns"] = engine.monthly_returns(base.equity, bars["ts"], cfg.initial_capital)
     curve = [
-        [bars["ts"][i], round(base.equity[i], 6), round(cfg.initial_capital * bars["close"][i] / first, 6)]
+        [
+            bars["ts"][i],
+            round(base.equity[i], 6),
+            round(cfg.initial_capital * bars["close"][i] / first, 6),
+            round(under[i], 6),
+        ]
         for i in range(len(base.equity))
         if i % step == 0 or i == len(base.equity) - 1
     ]

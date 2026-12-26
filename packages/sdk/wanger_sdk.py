@@ -17,6 +17,7 @@ at the NEXT bar's open, so a strategy can never trade on a price it has not yet 
 
 This module is standard-library free on purpose: it is loaded inside the sandbox.
 """
+import itertools
 
 
 class Strategy:
@@ -36,12 +37,33 @@ class Context:
         self._bars = bars  # dict of lists: ts, open, high, low, close, volume
         self._n = 0
         self._ema = {}
+        self._higher = {}
 
     def _advance(self):
         self._n += 1
         close = self._bars["close"][self._n - 1]
         for period, value in self._ema.items():
             self._ema[period] = value + (close - value) * 2 / (period + 1)
+        for group in self._higher.values():
+            group.push(self._bars, self._n - 1)
+
+    def higher(self, factor):
+        """The same tools on bars ``factor`` times as long, e.g. ``ctx.higher(7).sma(10)`` on daily bars.
+
+        Only finished longer bars are visible, so nothing of the running week or day leaks in. Seven daily
+        bars make a week that begins on Monday; other lengths are counted from 1 January 1970 (UTC).
+        """
+        factor = int(factor)
+        if factor < 1:
+            raise ValueError("factor must be >= 1")
+        if factor == 1:
+            return self
+        if factor not in self._higher:
+            group = _Group(self._bars["ts"], factor)
+            for i in range(self._n):
+                group.push(self._bars, i)
+            self._higher[factor] = group
+        return self._higher[factor].ctx
 
     @property
     def index(self):
@@ -105,13 +127,15 @@ class Context:
         period = int(period)
         if period < 1:
             raise ValueError("period must be >= 1")
+        if self._n < period:
+            return None
         if period not in self._ema:
             closes = self._bars["close"]
             value = closes[0]
             for i in range(1, self._n):
                 value += (closes[i] - value) * 2 / (period + 1)
             self._ema[period] = value
-        return self._ema[period] if self._n >= period else None
+        return self._ema[period]
 
     def highest(self, period, field="high", ago=0):
         end = self._n - int(ago)
@@ -154,6 +178,51 @@ class Context:
     def roc(self, period=10):
         window = self._window("close", int(period) + 1)
         return window[-1] / window[0] - 1 if window and window[0] else None
+
+
+class _Group:
+    """Joins bars into longer ones, and shows each only once its last moment has passed."""
+
+    def __init__(self, ts, factor):
+        gaps = [b - a for a, b in itertools.pairwise(ts)]
+        self.span = min(gaps) if gaps else 1
+        self.width = self.span * factor
+        week = 7 * 86400
+        self.offset = 3 * 86400 if self.width % week == 0 else 0  # 1 January 1970 was a Thursday
+        self.key = None
+        self.bar = []
+        self.ctx = Context({name: [] for name in ("ts", "open", "high", "low", "close", "volume")})
+
+    def push(self, bars, i):
+        ts = bars["ts"][i]
+        key = (ts + self.offset) // self.width
+        if key != self.key:
+            self._finish()  # its last bars were missing
+            self.key = key
+            start = key * self.width - self.offset
+            self.bar = [
+                start,
+                bars["open"][i],
+                bars["high"][i],
+                bars["low"][i],
+                bars["close"][i],
+                bars["volume"][i],
+            ]
+        else:
+            self.bar[2] = max(self.bar[2], bars["high"][i])
+            self.bar[3] = min(self.bar[3], bars["low"][i])
+            self.bar[4] = bars["close"][i]
+            self.bar[5] += bars["volume"][i]
+        if ts + self.span >= (key + 1) * self.width - self.offset:
+            self._finish()
+
+    def _finish(self):
+        if not self.bar:
+            return
+        for name, value in zip(("ts", "open", "high", "low", "close", "volume"), self.bar, strict=True):
+            self.ctx._bars[name].append(value)
+        self.bar = []
+        self.ctx._advance()
 
 
 def run_strategy(strategy, bars):

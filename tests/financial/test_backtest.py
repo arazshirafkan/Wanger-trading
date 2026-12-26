@@ -156,3 +156,116 @@ def test_monte_carlo_is_seeded_and_needs_a_sample():
     r = simulate(b, [1 if i % 4 < 2 else 0 for i in range(300)], SimConfig())
     assert engine.monte_carlo(r.trades, SimConfig()) == engine.monte_carlo(r.trades, SimConfig())
     assert engine.monte_carlo(r.trades[:5], SimConfig()) is None
+
+
+# --- figures added for the report ------------------------------------------------------------
+
+
+def test_report_metrics_by_hand():
+    """Two trades: 100 -> 120 and 120 -> 90, with 1% fees and no slippage, half of the cash each time."""
+    cfg = SimConfig(initial_capital=1000, fee_rate=0.01, slippage_rate=0.02, allocation=0.5, bars_per_year=5)
+    b = bars([100.0, 110.0, 120.0, 120.0, 90.0, 90.0], opens=[100.0, 100.0, 110.0, 120.0, 120.0, 90.0])
+    r = simulate(b, [1, None, 0, 1, 0, None], cfg)
+    m = engine.metrics(r, b, cfg)
+    assert len(r.trades) == 2
+    for t in r.trades:
+        raw_in, raw_out = t.entry_price / 1.02, t.exit_price / 0.98
+        assert t.slippage == pytest.approx((t.entry_price - raw_in + raw_out - t.exit_price) * t.quantity)
+        assert t.fees == pytest.approx(0.01 * (t.entry_price + t.exit_price) * t.quantity)
+        # Without costs the same trade would have earned exactly this much more.
+        assert t.pnl + t.fees + t.slippage == pytest.approx((raw_out - raw_in) * t.quantity)
+    pnls = [t.pnl for t in r.trades]
+    assert m["net_profit"] == pytest.approx(sum(pnls)) and m["total_fees"] == pytest.approx(
+        sum(t.fees for t in r.trades)
+    )
+    assert m["average_win"] == pytest.approx(pnls[0]) and m["average_loss"] == pytest.approx(pnls[1])
+    peak = max([1000, *r.equity])
+    assert m["recovery_factor"] == pytest.approx(sum(pnls) / (peak - r.equity[-1]))
+    assert m["calmar"] == pytest.approx(m["cagr"] / m["max_drawdown"])
+    assert m["buy_and_hold_max_drawdown"] == pytest.approx(0.25)
+    assert m["longest_drawdown_bars"] == 3
+    assert engine.underwater(r.equity, 1000)[-1] == pytest.approx(r.equity[-1] / peak - 1)
+
+
+def test_monthly_returns_compound_to_the_total():
+    rng = np.random.default_rng(8)
+    equity = list(1000 * np.cumprod(1 + rng.normal(0, 0.01, 400)))
+    ts = [1_700_000_000 + i * 86400 for i in range(400)]
+    rows = engine.monthly_returns(equity, ts, 1000)
+    assert len(rows) == 14 and rows[0][:2] == [2023, 11]
+    assert math.prod(1 + r[2] for r in rows) == pytest.approx(equity[-1] / 1000)
+
+
+def test_optimisation_on_noise_and_on_a_real_edge():
+    rng = np.random.default_rng(12)
+    noise = bars(list(100 * np.cumprod(1 + rng.normal(0, 0.02, 1000))))
+    grid = [{"x": float(i)} for i in range(30)]
+    random = [[int(v) for v in rng.integers(-1, 2, 1000)] for _ in grid]
+    out = engine.optimisation(noise, grid, random, FREE, 700)
+    assert abs(out["rank_correlation"]) < 0.45
+    best = [r["in_sample"]["sharpe"] for r in out["rows"]]
+    assert best == sorted(best, reverse=True) and sum(r["is_default"] for r in out["rows"]) == 1
+    # Now set i knows the coming move on i of 30 bars: better sets stay better.
+    rets = np.diff(noise["close"], append=noise["close"][-1])
+    informed = [
+        [int(np.sign(rets[j])) if rng.random() < i / 30 else 0 for j in range(1000)] for i in range(30)
+    ]
+    assert engine.optimisation(noise, grid, informed, FREE, 700)["rank_correlation"] > 0.8
+
+
+# --- longer bars -----------------------------------------------------------------------------
+
+
+class Weekly(Strategy):
+    def on_bar(self, ctx):
+        h = ctx.higher(7)
+        self.seen.append(
+            (ctx.timestamp, h.timestamp, h.open, h.high, h.low, h.close, h.volume, h.sma(2), h.ema(2))
+        )
+
+
+def weekly(b):
+    s = Weekly()
+    s.seen = []
+    run_strategy(s, b)
+    return s.seen
+
+
+def test_higher_bars():
+    """Day 4 (5 January 1970) is a Monday, so the first whole week closes on day 10."""
+    rng = np.random.default_rng(4)
+    b = bars([float(x) for x in 100 + rng.normal(0, 1, 40).cumsum()])
+    seen = weekly(b)
+    # Days 0-3 finish the week that began before the data; its bar is real but short.
+    assert all(s[1] is None for s in seen[:3]) and seen[3][5] == b["close"][3]
+    assert all(s[5] == b["close"][3] for s in seen[4:10])
+    s = seen[10]
+    week = slice(4, 11)
+    assert s[1:7] == (4 * 86400, b["open"][4], max(b["high"][week]), min(b["low"][week]), b["close"][10], 7.0)
+    assert s[7] == pytest.approx((b["close"][3] + b["close"][10]) / 2)
+
+
+def test_higher_bars_do_not_look_ahead():
+    rng = np.random.default_rng(4)
+    closes = [float(x) for x in 100 + rng.normal(0, 1, 60).cumsum()]
+    whole = weekly(bars(closes))
+    for cut in range(5, 60, 6):
+        assert weekly(bars(closes[:cut])) == whole[:cut]
+
+
+def test_higher_bar_with_missing_days():
+    """Without Saturday and Sunday the week is known to be over only when Monday comes."""
+    b = bars([float(i) for i in range(1, 40)])
+    keep = [i for i in range(39) if (i + 3) % 7 < 5]
+    b = {k: [v[i] for i in keep] for k, v in b.items()}
+    seen = {int(s[0] / 86400): s for s in weekly(b)}
+    assert seen[8][1] == -3 * 86400 and seen[11][1] == 4 * 86400 and seen[11][5] == b["close"][keep.index(8)]
+
+
+def test_higher_in_rules():
+    side = {"kind": "indicator", "name": "sma", "period": 2, "higher": 7}
+    rule = {"conditions": [{"left": {"kind": "price", "field": "close"}, "op": ">", "right": side}]}
+    definition = RuleDefinition.model_validate({"entry_long": rule})
+    b = bars([100.0] * 30 + [200.0] * 5)
+    targets = rule_targets(definition, {}, b)
+    assert targets[:30] == [0] * 30 and targets[30] == 1

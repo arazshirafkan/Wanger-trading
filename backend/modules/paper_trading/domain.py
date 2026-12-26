@@ -6,6 +6,7 @@ produce the same fill (no randomness).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any, Literal
@@ -14,7 +15,7 @@ from backend.core.errors import ConflictError
 from backend.core.money import ONE, ZERO, floor_to_step, require_positive
 
 Side = Literal["buy", "sell"]
-OrderType = Literal["market", "limit", "stop"]
+OrderType = Literal["market", "limit", "stop", "stop_limit"]
 
 TRANSITIONS: dict[str, set[str]] = {
     "open": {"partially_filled", "filled", "canceled", "rejected", "expired"},
@@ -100,15 +101,16 @@ def evaluate_order(
     touch = (quote.ask if buy else quote.bid) or quote.last
     triggered = order.triggered
 
-    if order.type == "stop" and not triggered:
+    if order.type in ("stop", "stop_limit") and not triggered:
         assert order.stop_price is not None
         triggered = quote.last >= order.stop_price if buy else quote.last <= order.stop_price
         if not triggered:
             return Evaluation(False, None, "stop_not_reached")
-    if order.type == "limit":
+    has_limit = order.type in ("limit", "stop_limit")  # a triggered stop-limit is a limit order from then on
+    if has_limit:
         assert order.limit_price is not None
         if (touch > order.limit_price) if buy else (touch < order.limit_price):
-            return Evaluation(False, None, "limit_not_reached")
+            return Evaluation(triggered, None, "limit_not_reached")
 
     quantity = order.remaining
     cap: Decimal | None = None
@@ -118,8 +120,7 @@ def evaluate_order(
         if quantity <= 0:
             return Evaluation(triggered, None, "no_liquidity")
 
-    if order.type == "limit":
-        assert order.limit_price is not None
+    if has_limit:
         price = touch  # marketable limit: filled at the touch, never worse than the limit
         slippage_bps = ZERO
     else:
@@ -181,3 +182,21 @@ def apply_fill(
 
 def unrealised(position: Position, mark: Decimal, multiplier: Decimal) -> Decimal:
     return (mark - position.average_price) * position.quantity * multiplier
+
+
+def growth(points: Sequence[tuple[Decimal, Decimal]]) -> list[Decimal]:
+    """Value of one unit invested at the first point, for (equity, net deposits so far).
+
+    Time-weighted: money that is added or taken out between two points does not count as a result. It is assumed to
+    move at the end of the interval. The index stops at zero when the account is wiped out.
+    """
+    out: list[Decimal] = []
+    for i, (equity, deposits) in enumerate(points):
+        if i == 0:
+            out.append(ONE)
+            continue
+        before, paid_before = points[i - 1]
+        out.append(
+            max(out[-1] * (equity - (deposits - paid_before)) / before, ZERO) if before > 0 else out[-1]
+        )
+    return out

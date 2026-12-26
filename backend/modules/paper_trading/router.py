@@ -104,7 +104,7 @@ class AccountOut(Out):
 class OrderIn(In):
     instrument_id: uuid.UUID
     side: Literal["buy", "sell"]
-    type: Literal["market", "limit", "stop"]
+    type: Literal["market", "limit", "stop", "stop_limit"]
     quantity: PosDec
     limit_price: PosDec | None = None
     stop_price: PosDec | None = None
@@ -173,15 +173,11 @@ class TransferIn(In):
 
 def _out(db: Db, a: PaperAccount) -> AccountOut:
     v = service.value_account(db, a)
-    deposits = db.scalar(
-        select(func.coalesce(func.sum(LedgerEntry.amount), 0)).where(
-            LedgerEntry.account_id == a.id, LedgerEntry.kind.in_(("deposit", "withdrawal"))
-        )
-    )
+    deposits = service.net_deposits(db, a.id)
     return AccountOut(
         id=a.id, name=a.name, currency=a.currency, fee_rate=a.fee_rate, slippage_bps=a.slippage_bps, participation=a.participation,
         max_leverage=a.max_leverage, archived=a.archived, created_at=a.created_at, balance=v.balance, equity=v.equity,
-        unrealised_pnl=v.unrealised, gross_exposure=v.gross_exposure, buying_power=v.buying_power, net_deposits=deposits or Decimal(0),
+        unrealised_pnl=v.unrealised, gross_exposure=v.gross_exposure, buying_power=v.buying_power, net_deposits=deposits,
         complete=v.complete, positions=[PositionOut.of(p.row, p) for p in v.positions],
     )  # fmt: skip
 
@@ -209,10 +205,11 @@ def create_account(body: AccountIn, user: CurrentUser, db: Db) -> AccountOut:
     check_count(db, user.id, "paper_accounts", count)
     if body.currency != user.base_currency:
         convert(db, body.currency, user.base_currency)  # refuse a currency that can never be converted
-    return _out(
-        db,
-        service.create_account(db, user, body.model_dump(exclude={"initial_balance"}), body.initial_balance),
+    account = service.create_account(
+        db, user, body.model_dump(exclude={"initial_balance"}), body.initial_balance
     )
+    service.record_equity(db, account)
+    return _out(db, account)
 
 
 @router.get("/accounts/{account_id}")
@@ -234,7 +231,11 @@ def update_account(account_id: uuid.UUID, body: AccountPatch, user: CurrentUser,
 @router.post("/accounts/{account_id}/transfers")
 def transfer(account_id: uuid.UUID, body: TransferIn, user: CurrentUser, db: Db) -> AccountOut:
     account = service.get_account(db, user.id, account_id, lock=True)
+    service.record_equity(
+        db, account, force=True
+    )  # the value just before, so the transfer is not mistaken for a result
     service.transfer(db, account, body.amount, body.kind)
+    service.record_equity(db, account, force=True)
     return _out(db, account)
 
 
@@ -330,6 +331,12 @@ def ledger(account_id: uuid.UUID, user: CurrentUser, db: Db) -> list[LedgerOut]:
         )
         for e, b in rows
     ]
+
+
+@router.get("/accounts/{account_id}/performance")
+def performance(account_id: uuid.UUID, user: CurrentUser, db: Db) -> dict[str, Any]:
+    account = service.get_account(db, user.id, account_id, lock=True)
+    return dict(jsonable(service.performance(db, user, account)))
 
 
 @router.get("/accounts/{account_id}/reconciliation")

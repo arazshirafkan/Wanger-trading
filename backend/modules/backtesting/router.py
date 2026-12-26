@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import Field
 from sqlalchemy import select
 
 from backend.api.deps import CurrentUser, Db
-from backend.core.errors import NotFoundError
+from backend.core.errors import NotFoundError, ValidationError
 from backend.core.platform_models import enqueue
 from backend.core.schemas import In, Ok, Out, UtcDatetime
 from backend.modules.backtesting import service
@@ -18,6 +18,7 @@ from backend.modules.entitlements.service import consume
 from backend.modules.instruments.service import get_instrument
 from backend.modules.market_data.router import Timeframe
 from backend.modules.market_data.service import provider_for
+from backend.modules.strategies.models import Strategy
 from backend.modules.strategies.service import get_version
 
 router = APIRouter(prefix="/backtests", tags=["backtesting"])
@@ -109,6 +110,45 @@ def list_backtests(user: CurrentUser, db: Db, strategy_id: uuid.UUID | None = No
     if strategy_id:
         query = query.where(BacktestRun.version.has(strategy_id=strategy_id))
     return [RunOut.of(r) for r in db.scalars(query.order_by(BacktestRun.created_at.desc()).limit(100))]
+
+
+@router.get("/compare")
+def compare_backtests(
+    user: CurrentUser, db: Db, ids: Annotated[list[uuid.UUID], Query(min_length=2, max_length=6)]
+) -> dict[str, Any]:
+    """Finished runs side by side. ``differences`` names what else differs besides the strategy."""
+    runs = [_run(db, user.id, i) for i in dict.fromkeys(ids)]
+    if len(runs) < 2 or any(r.status != "succeeded" for r in runs):
+        raise ValidationError("not_comparable", "choose at least two finished runs", field="ids")
+    first, found = runs[0], []
+    for name in ("instrument_id", "timeframe"):
+        if any(getattr(r, name) != getattr(first, name) for r in runs):
+            found.append(name)
+    if any(
+        (r.data_info.get("first"), r.data_info.get("last"))
+        != (first.data_info.get("first"), first.data_info.get("last"))
+        for r in runs
+    ):
+        found.append("period")
+    found += [k for k in first.config if any(r.config.get(k) != first.config[k] for r in runs)]
+    rows = []
+    for r in runs:
+        result = db.get_one(BacktestResult, r.id)
+        step = len(result.equity) // 300 + 1
+        start = r.config["initial_capital"]
+        points = [
+            [p[0], p[1] / start - 1]
+            for i, p in enumerate(result.equity)
+            if (len(result.equity) - 1 - i) % step == 0
+        ]
+        rows.append(
+            {
+                "run": RunOut.of(r).model_dump(mode="json"),
+                "strategy": db.get_one(Strategy, r.version.strategy_id).name,
+                "curve": points,
+            }
+        )
+    return {"runs": rows, "differences": found}
 
 
 @router.get("/{run_id}")

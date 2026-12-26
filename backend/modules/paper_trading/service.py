@@ -9,12 +9,13 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, aliased
 
 from backend.core.clock import utcnow
 from backend.core.errors import ConflictError, NotFoundError, UnavailableError, ValidationError
@@ -37,17 +38,19 @@ from backend.modules.paper_trading.domain import (
     Position,
     apply_fill,
     evaluate_order,
+    growth,
     transition,
     unrealised,
 )
 from backend.modules.paper_trading.models import (
     LedgerEntry,
     PaperAccount,
+    PaperEquityPoint,
     PaperExecution,
     PaperOrder,
     PaperPosition,
 )
-from backend.modules.risk.domain import Holding
+from backend.modules.risk.domain import Holding, max_drawdown
 
 log = logging.getLogger(__name__)
 
@@ -136,6 +139,104 @@ def value_account(db: Session, account: PaperAccount) -> Valuation:
     )
 
 
+def net_deposits(db: Session, account_id: uuid.UUID) -> Decimal:
+    return (
+        db.scalar(
+            select(func.coalesce(func.sum(LedgerEntry.amount), 0)).where(
+                LedgerEntry.account_id == account_id, LedgerEntry.kind.in_(("deposit", "withdrawal"))
+            )
+        )
+        or ZERO
+    )
+
+
+EQUITY_EVERY = timedelta(minutes=15)
+
+
+def record_equity(db: Session, account: PaperAccount, *, force: bool = False) -> bool:
+    """Store a point of the equity curve. An account that cannot be valued leaves a gap, not a guess."""
+    now = utcnow()
+    last = db.scalar(
+        select(PaperEquityPoint).where(PaperEquityPoint.account_id == account.id).order_by(PaperEquityPoint.ts.desc()).limit(1)
+    )  # fmt: skip
+    if last is not None and not force and now - last.ts < EQUITY_EVERY - timedelta(seconds=30):
+        return False
+    v = value_account(db, account)
+    if v.equity is None:
+        return False
+    deposits = net_deposits(db, account.id)
+    if last is not None and not v.positions and (last.equity, last.deposits) == (store(v.equity), deposits):
+        return False  # nothing happened and nothing is open
+    db.add(
+        PaperEquityPoint(
+            account_id=account.id, ts=now, equity=store(v.equity), balance=v.balance, deposits=deposits
+        )
+    )
+    db.flush()
+    return True
+
+
+def thin_equity(db: Session) -> int:
+    """After 30 days one point a day is enough: the last one of each day stays."""
+    later = aliased(PaperEquityPoint)
+    old = PaperEquityPoint.ts < utcnow() - timedelta(days=30)
+    same_day = func.date_trunc("day", later.ts, "UTC") == func.date_trunc("day", PaperEquityPoint.ts, "UTC")
+    newer = select(later.ts).where(
+        later.account_id == PaperEquityPoint.account_id, later.ts > PaperEquityPoint.ts, same_day
+    )
+    result = db.execute(
+        delete(PaperEquityPoint).where(old, newer.exists()).execution_options(synchronize_session=False)
+    )
+    return int(getattr(result, "rowcount", 0))
+
+
+def performance(db: Session, user: User, account: PaperAccount) -> dict[str, Any]:
+    """Equity curve with deposits taken out, and the statistics of the account's closed trades."""
+    from backend.modules.performance import domain as statistics
+    from backend.modules.performance.service import closed_trade
+
+    record_equity(db, account)
+    rows = list(
+        db.scalars(
+            select(PaperEquityPoint)
+            .where(PaperEquityPoint.account_id == account.id)
+            .order_by(PaperEquityPoint.ts)
+        )
+    )
+    index = growth([(r.equity, r.deposits) for r in rows])
+    trades = list(
+        db.scalars(
+            select(Trade).where(
+                Trade.paper_account_id == account.id, Trade.user_id == user.id, Trade.status == "closed",
+                Trade.fx_rate.is_not(None), Trade.base_currency == user.base_currency,
+            )
+        )
+    )  # fmt: skip
+    zone = ZoneInfo(user.timezone)
+    summary = statistics.summarise([closed_trade(t, zone) for t in trades], None, zone)
+    costs = db.execute(
+        select(
+            func.coalesce(func.sum(PaperExecution.fee * PaperExecution.fx_rate), 0),
+            func.coalesce(func.sum(PaperExecution.slippage_cost * PaperExecution.fx_rate), 0),
+            func.coalesce(func.sum(PaperExecution.realised_pnl * PaperExecution.fx_rate), 0),
+            func.count(),
+        ).where(PaperExecution.account_id == account.id)
+    ).one()
+    worst = max_drawdown(index) if index else None
+    step = len(rows) // 400 + 1
+    curve = [
+        {"ts": r.ts, "equity": r.equity, "index": x}
+        for n, (r, x) in enumerate(zip(rows, index, strict=True)) if (len(rows) - 1 - n) % step == 0
+    ]  # fmt: skip
+    return {
+        "currency": account.currency, "curve": curve, "time_weighted_return": index[-1] - 1 if index else None,
+        "max_drawdown": worst.fraction if worst else None, "current_drawdown": worst.current_fraction if worst else None,
+        "fees": costs[0], "slippage": costs[1], "realised_pnl": costs[2], "executions": costs[3],
+        "trade_currency": user.base_currency, "trades": {k: summary[k] for k in ("sample_size", "wins", "losses", "win_rate_ci", "metrics")},
+        "minimum_trades": statistics.MIN_TRADES,
+    }  # fmt: skip
+
+
 def holdings(valuation: Valuation) -> list[Holding]:
     return [
         Holding(
@@ -222,9 +323,11 @@ def place_order(
                 field=name,
                 tick_size=str(spec.tick_size),
             )
-    required = {"market": None, "limit": "limit_price", "stop": "stop_price"}[data["type"]]
+    required = {
+        "market": (), "limit": ("limit_price",), "stop": ("stop_price",), "stop_limit": ("limit_price", "stop_price"),
+    }[data["type"]]  # fmt: skip
     for name in ("limit_price", "stop_price"):
-        if (data.get(name) is not None) != (name == required):
+        if (data.get(name) is not None) != (name in required):
             raise ValidationError("order_price", "the price fields do not match the order type", field=name)
 
     quote = get_quote(db, instrument)  # raises when there is no data at all
@@ -233,6 +336,15 @@ def place_order(
             "market_not_tradable", "no live quote: new executions are paused", freshness=quote.freshness
         )
     buy = data["side"] == "buy"
+    if (
+        data["type"] == "stop_limit"
+        and (data["limit_price"] < data["stop_price"]) == buy
+        and data["limit_price"] != data["stop_price"]
+    ):
+        # A buy limit under its own stop could only fill after the price has turned back.
+        raise ValidationError(
+            "stop_limit_order", "the limit must be at or beyond the stop", field="limit_price"
+        )
     reference = (
         data.get("limit_price") or data.get("stop_price") or (quote.ask if buy else quote.bid) or quote.last
     )
@@ -613,7 +725,7 @@ def run_engine(db_factory: Any) -> dict[str, int]:
                     select(PaperOrder)
                     .where(PaperOrder.account_id == account_id, PaperOrder.status.in_(ACTIVE))
                     # Stops before limits: when both could fill, assume the worse outcome.
-                    .order_by((PaperOrder.type == "stop").desc(), PaperOrder.created_at)
+                    .order_by(PaperOrder.type.in_(("stop", "stop_limit")).desc(), PaperOrder.created_at)
                 ).all()
                 for order in orders:
                     evaluated += 1

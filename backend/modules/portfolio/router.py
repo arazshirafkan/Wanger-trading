@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import AfterValidator, Field
@@ -194,4 +194,21 @@ def analysis(
         "valuations": [{"ts": v.day, "value": v.value} for v in service.valuations(db, portfolio.id)],
         "hypothetical": service.buy_and_hold_history(db, portfolio, days),
     }
+    return dict(jsonable(result))
+
+
+class RebalanceIn(In):
+    method: Literal["custom", "equal", "inverse_volatility"]
+    targets: dict[uuid.UUID, Annotated[DecIn, Field(ge=0, le=1)]] = Field(default={}, max_length=200)
+    cash_weight: Annotated[DecIn, Field(ge=0, lt=1)] = Decimal(0)
+    fee_rate: Annotated[DecIn, Field(ge=0, le=Decimal("0.05"))] = Decimal("0.001")
+
+
+@router.post("/{portfolio_id}/rebalance")
+def rebalance(portfolio_id: uuid.UUID, body: RebalanceIn, user: CurrentUser, db: Db) -> dict[str, Any]:
+    """What it would take to reach the wanted weights. Nothing is ordered or changed."""
+    portfolio = service.get_portfolio(db, user.id, portfolio_id)
+    result = service.rebalance(
+        db, portfolio, body.method, dict(body.targets), body.cash_weight, body.fee_rate
+    )
     return dict(jsonable(result))

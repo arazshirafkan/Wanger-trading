@@ -19,6 +19,8 @@ Bars = dict[str, list[float]]
 class PriceOperand(In):
     kind: Literal["price"]
     field: PriceField = "close"
+    # Reads finished bars this many times as long, e.g. 7 on daily bars for the last whole week.
+    higher: int = Field(default=1, ge=1, le=100)
 
 
 class ConstOperand(In):
@@ -32,6 +34,7 @@ class IndicatorOperand(In):
     period: Annotated[int, Field(ge=1, le=400)] | ParamRef
     # highest/lowest only: use ago=1 for breakouts, since a close cannot exceed its own bar's high.
     ago: int = Field(default=0, ge=0, le=50)
+    higher: int = Field(default=1, ge=1, le=100)
 
 
 Operand = Annotated[PriceOperand | ConstOperand | IndicatorOperand, Field(discriminator="kind")]
@@ -99,12 +102,13 @@ class RuleStrategy(Strategy):
 
     def _operand(self, operand: PriceOperand | ConstOperand | IndicatorOperand, ctx: Context) -> float | None:
         if isinstance(operand, PriceOperand):
-            return ctx.value(operand.field)
+            return ctx.higher(operand.higher).value(operand.field)
         raw = operand.value if isinstance(operand, ConstOperand) else operand.period
         number = self.p[raw[1:]] if isinstance(raw, str) else raw
         if isinstance(operand, ConstOperand):
             return float(number)
         period = round(number)
+        ctx = ctx.higher(operand.higher)
         if operand.name in ("highest", "lowest"):
             return getattr(ctx, operand.name)(period, ago=operand.ago)
         return getattr(ctx, operand.name)(period)

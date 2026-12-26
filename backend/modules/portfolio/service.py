@@ -11,11 +11,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from backend.core.clock import utcnow
-from backend.core.errors import AppError, NotFoundError, UnavailableError
-from backend.core.money import ZERO, store
+from backend.core.errors import AppError, NotFoundError, UnavailableError, ValidationError
+from backend.core.money import ZERO, floor_to_step, store
 from backend.modules.instruments.models import Instrument
 from backend.modules.market_data.service import convert, get_candles, get_quote
 from backend.modules.portfolio.models import Portfolio, PortfolioPosition, PortfolioValuation
+from backend.modules.risk import analytics
+from backend.modules.risk import holdings as book
 from backend.modules.risk.domain import Correlation, Holding, correlation_matrix
 
 
@@ -158,3 +160,73 @@ def buy_and_hold_history(db: Session, portfolio: Portfolio, days: int = 180) -> 
         {"ts": t, "value": portfolio.cash + sum((units * s[t] for units, s in series), ZERO)} for t in shared
     ]
     return {"available": bool(points), "reason": None, "points": points}
+
+
+def rebalance(
+    db: Session,
+    portfolio: Portfolio,
+    method: str,
+    targets: dict[uuid.UUID, Decimal],
+    cash_weight: Decimal,
+    fee_rate: Decimal,
+    days: int = 180,
+) -> dict[str, Any]:
+    """The trades that would reach the wanted weights. A calculation only: nothing is ordered or changed."""
+    v = value_portfolio(db, portfolio)
+    if not v.complete or v.value is None:
+        raise UnavailableError("market_data_unavailable", "positions cannot be valued right now")
+    if v.value <= 0 or not v.holdings:
+        raise ValidationError("nothing_to_rebalance", "there is nothing to rebalance")
+    if any(h.row.quantity < 0 for h in v.holdings):
+        raise ValidationError(
+            "short_holdings", "a portfolio with short holdings cannot be rebalanced to weights"
+        )
+    instruments = [h.row.instrument for h in v.holdings]
+    closes, missing, _ = book.daily_closes(db, instruments, days)
+    returns = closes[1:] / closes[:-1] - 1 if len(closes) > analytics.MIN_RETURNS else None
+    if method == "custom":
+        if set(targets) != {i.id for i in instruments}:
+            raise ValidationError("weights_incomplete", "give a weight for every holding", field="targets")
+        if abs(sum(targets.values()) + cash_weight - 1) > Decimal("0.0001"):
+            raise ValidationError("weights_sum", "the weights and cash must add up to 100%", field="targets")
+        wanted = [targets[i.id] for i in instruments]
+    else:
+        if method == "inverse_volatility" and returns is None:
+            raise UnavailableError(
+                "not_enough_data", "there is too little shared price history", missing=missing
+            )
+        spread = (
+            [float(x) for x in returns.std(axis=0, ddof=1)]
+            if returns is not None
+            else [1.0] * len(instruments)
+        )
+        wanted = [Decimal(repr(w)) for w in analytics.target_weights(method, spread, float(1 - cash_weight))]
+    rows, turnover = [], ZERO
+    for h, weight in zip(v.holdings, wanted, strict=True):
+        assert h.market_value is not None and h.price is not None
+        unit = h.market_value / h.row.quantity  # value of one unit in portfolio currency
+        change = floor_to_step(
+            abs(v.value * weight - h.market_value) / unit, h.row.instrument.spec.quantity_step
+        )
+        change = change if v.value * weight >= h.market_value else -change
+        turnover += abs(change) * unit
+        rows.append({
+            "instrument_id": h.row.instrument_id, "symbol": h.row.instrument.symbol, "current_weight": h.market_value / v.value,
+            "target_weight": weight, "quantity_change": change, "value_change": change * unit, "price": h.price,
+            "price_source": h.price_source, "freshness": h.freshness, "weight_after": (h.market_value + change * unit) / v.value,
+        })  # fmt: skip
+
+    def statistics(key: str) -> dict[str, Any] | None:
+        found = (
+            analytics.portfolio_statistics([float(r[key]) for r in rows], closes)
+            if returns is not None
+            else None
+        )
+        return found and {"annual_volatility": found["annual_volatility"], "var_95": found["tail"][0].historical_var, "max_drawdown": found["max_drawdown"]}  # fmt: skip
+
+    return {
+        "method": method, "currency": portfolio.currency, "value": v.value, "rows": rows, "turnover": turnover,
+        "turnover_fraction": turnover / v.value, "estimated_fees": turnover * fee_rate, "fee_rate": fee_rate,
+        "cash_before": portfolio.cash, "cash_after": portfolio.cash - sum((r["value_change"] for r in rows), ZERO) - turnover * fee_rate,
+        "before": statistics("current_weight"), "after": statistics("weight_after"), "missing": missing,
+    }  # fmt: skip

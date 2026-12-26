@@ -5,22 +5,29 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import Field, model_validator
 from sqlalchemy import select
 
+from backend.adapters.base import TIMEFRAMES
 from backend.api.deps import CurrentUser, Db
-from backend.core.errors import NotFoundError
-from backend.core.money import jsonable
+from backend.core.errors import NotFoundError, UnavailableError
+from backend.core.money import floor_to_step, jsonable
 from backend.core.platform_models import audit
 from backend.core.schemas import Currency, Dec, DecIn, In, NonNegDec, Ok, Out, PosDec
+from backend.modules.analysis.indicators import atr
+from backend.modules.analysis.service import closed_bars
+from backend.modules.instruments.models import Instrument
 from backend.modules.instruments.service import domain_spec, get_instrument
-from backend.modules.market_data.service import convert
+from backend.modules.market_data import calendars
+from backend.modules.market_data.router import Timeframe
+from backend.modules.market_data.service import convert, get_candles
 from backend.modules.paper_trading import service as paper
 from backend.modules.paper_trading.models import PaperAccount
 from backend.modules.portfolio import service as portfolios
 from backend.modules.portfolio.models import Portfolio
-from backend.modules.risk import domain, service
+from backend.modules.risk import analytics, domain, service
+from backend.modules.risk import holdings as book
 from backend.modules.risk.models import RiskProfile
 
 router = APIRouter(prefix="/risk", tags=["risk"])
@@ -32,8 +39,15 @@ class LimitsIn(In):
     max_risk_per_trade: Fraction = Decimal("0.01")
     max_leverage: Annotated[DecIn, Field(gt=0, le=200)] = Decimal(1)
     max_daily_loss: Fraction = Decimal("0.03")
+    max_weekly_loss: Fraction = Decimal("0.06")
     max_open_positions: int = Field(default=5, ge=1, le=1000)
     min_reward_risk: Annotated[DecIn, Field(gt=0, le=100)] = Decimal("1.5")
+
+    @model_validator(mode="after")
+    def _week_covers_day(self) -> LimitsIn:
+        if self.max_weekly_loss < self.max_daily_loss:
+            raise ValueError("the weekly loss limit cannot be below the daily one")
+        return self
 
 
 class ProfileIn(In):
@@ -50,6 +64,7 @@ class LimitsOut(Out):
     max_risk_per_trade: Dec
     max_leverage: Dec
     max_daily_loss: Dec
+    max_weekly_loss: Dec
     max_open_positions: int
     min_reward_risk: Dec
 
@@ -182,6 +197,122 @@ def risk_of_ruin(body: RuinIn, _: CurrentUser) -> dict[str, Any]:
 Scope = Literal["paper", "portfolio"]
 
 
+def _held(
+    db: Db, user_id: uuid.UUID, scope: Scope, scope_id: uuid.UUID
+) -> tuple[str, str, list[tuple[Instrument, Decimal]], Decimal | None, bool]:
+    """Like ``_holdings``, with the instruments themselves."""
+    if scope == "paper":
+        account = paper.get_account(db, user_id, scope_id)
+        v = paper.value_account(db, account)
+        held = [(p.row.instrument, p.market_value) for p in v.positions if p.market_value is not None]
+        return account.name, account.currency, held, v.equity, v.complete
+    portfolio = portfolios.get_portfolio(db, user_id, scope_id)
+    pv = portfolios.value_portfolio(db, portfolio)
+    held = [(p.row.instrument, p.market_value) for p in pv.holdings if p.market_value is not None]
+    return portfolio.name, portfolio.currency, held, pv.value, pv.complete
+
+
+@router.get("/analytics/{scope}/{scope_id}")
+def risk_analytics(
+    scope: Scope, scope_id: uuid.UUID, user: CurrentUser, db: Db, days: Annotated[int, Query(ge=60, le=1000)] = 365,
+    benchmark_id: uuid.UUID | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    """VaR, CVaR, volatility, drawdown, risk contribution and benchmark comparison of today's holdings."""
+    name, currency, held, equity, complete = _held(db, user.id, scope, scope_id)
+    if benchmark_id:
+        benchmark: Instrument | None = get_instrument(db, user.id, benchmark_id)
+    else:
+        symbol = book.benchmark_symbol([i for i, _ in held], [v for _, v in held])
+        benchmark = db.scalar(
+            select(Instrument).where(Instrument.owner_id.is_(None), Instrument.symbol == symbol)
+        )
+    result = book.analyse(db, held, equity, currency, complete, days, benchmark)
+    return dict(jsonable({"scope": scope, "id": scope_id, "name": name, **result}))
+
+
+class MarginIn(In):
+    direction: Literal["long", "short"]
+    entry_price: PosDec
+    notional: PosDec
+    leverage: Annotated[DecIn, Field(ge=1, le=200)]
+    maintenance_rate: Annotated[DecIn, Field(ge=0, lt=1)] = Decimal("0.005")
+    stop_loss: PosDec | None = None
+    currency: Currency
+
+
+@router.post("/margin")
+def margin(body: MarginIn, _: CurrentUser) -> dict[str, Any]:
+    """Margin and an estimated liquidation price. For learning: nothing here trades with borrowed money."""
+    result = analytics.margin(
+        body.direction, body.entry_price, body.notional, body.leverage, body.maintenance_rate, body.stop_loss
+    )
+    return dict(
+        jsonable(
+            {
+                "currency": body.currency,
+                "margin": result,
+                "assumptions": ["isolated", "no_funding", "no_fees", "no_tiers"],
+            }
+        )
+    )
+
+
+class VolatilityIn(In):
+    instrument_id: uuid.UUID
+    timeframe: Timeframe = "1d"
+    direction: Literal["long", "short"]
+    entry_price: PosDec
+    multiple: Annotated[DecIn, Field(gt=0, le=20)]
+    period: Annotated[int, Field(ge=2, le=100)] = 14
+    equity: PosDec | None = None
+    currency: Currency | None = None
+    target_volatility: Annotated[DecIn, Field(gt=0, le=5)] | None = None
+
+    @model_validator(mode="after")
+    def _together(self) -> VolatilityIn:
+        given = [x is not None for x in (self.equity, self.currency, self.target_volatility)]
+        if any(given) and not all(given):
+            raise ValueError("equity, currency and target_volatility belong together")
+        return self
+
+
+@router.post("/volatility")
+def volatility(body: VolatilityIn, user: CurrentUser, db: Db) -> dict[str, Any]:
+    """A stop at a chosen multiple of the measured ATR and, if wanted, a size for a chosen volatility."""
+    instrument = get_instrument(db, user.id, body.instrument_id)
+    series = get_candles(db, instrument, body.timeframe, limit=300)
+    bars, has_range, _ = closed_bars(series)
+    measured = atr(bars.high, bars.low, bars.close, body.period)
+    if len(bars) < body.period * 3 or not measured[-1] > 0:
+        raise UnavailableError("not_enough_data", "there are too few bars for this period", bars=len(bars))
+    value = Decimal(repr(float(measured[-1])))
+    spec = instrument.spec
+    result: dict[str, Any] = {
+        "atr": value, "atr_fraction": value / body.entry_price, "quote_currency": instrument.quote_currency,
+        "stop_loss": analytics.atr_stop(body.direction, body.entry_price, value, body.multiple, spec.tick_size),
+        "timeframe": body.timeframe, "period": body.period, "last_bar": [c.ts for c in series.candles if c.is_closed][-1], "source": series.source,
+        "freshness": series.freshness, "single_daily_price": not has_range, "target": None,
+    }  # fmt: skip
+    if body.equity and body.currency and body.target_volatility:
+        per_year = calendars.bars_per_year(instrument.exchange.calendar, TIMEFRAMES[body.timeframe])
+        yearly = domain.annualised_volatility([float(x) for x in bars.close[-91:]], per_year)
+        if not yearly:
+            raise UnavailableError("not_enough_data", "the volatility cannot be measured", bars=len(bars))
+        notional = analytics.volatility_target_notional(
+            body.equity, body.target_volatility, Decimal(repr(yearly))
+        )
+        fx = convert(db, instrument.quote_currency, body.currency)
+        quantity = floor_to_step(
+            notional / (body.entry_price * spec.multiplier * fx.rate), spec.quantity_step
+        )
+        result["target"] = {
+            "annual_volatility": yearly, "notional": quantity * body.entry_price * spec.multiplier * fx.rate, "quantity": quantity,
+            "leverage": quantity * body.entry_price * spec.multiplier * fx.rate / body.equity, "currency": body.currency, "fx": fx,
+            "below_minimum": quantity < spec.min_quantity or quantity <= 0,
+        }  # fmt: skip
+    return dict(jsonable(result))
+
+
 def _holdings(
     db: Db, user_id: uuid.UUID, scope: Scope, scope_id: uuid.UUID
 ) -> tuple[str, str, list[domain.Holding], Decimal | None, bool]:
@@ -251,17 +382,28 @@ def risk_status(user: CurrentUser, db: Db) -> dict[str, Any]:
     if row is None:
         return {"configured": False}
     limits = service.limits_of(row)
-    realised, open_count, today = today_facts(db, user, row.currency)
-    lost = max(-realised, Decimal(0)) / row.account_equity if realised is not None else None
-    state = "unknown" if lost is None else "breached" if lost >= limits.max_daily_loss else "warning" if (
-        lost >= limits.max_daily_loss * Decimal("0.7") or open_count >= limits.max_open_positions
-    ) else "ok"  # fmt: skip
+    facts = today_facts(db, user, row.currency)
+
+    def share(realised: Decimal | None) -> Decimal | None:
+        return max(-realised, Decimal(0)) / row.account_equity if realised is not None else None
+
+    day, week = share(facts.realised), share(facts.realised_week)
+    if day is None or week is None:
+        state = "unknown"
+    elif day >= limits.max_daily_loss or week >= limits.max_weekly_loss:
+        state = "breached"
+    else:
+        near = day >= limits.max_daily_loss * Decimal("0.7") or week >= limits.max_weekly_loss * Decimal(
+            "0.7"
+        )
+        state = "warning" if near or facts.open_trades >= limits.max_open_positions else "ok"
     return dict(
         jsonable(
             {
-                "configured": True, "state": state, "currency": row.currency, "equity": row.account_equity, "realised_today": realised,
-                "daily_loss_used": lost, "daily_loss_limit": limits.max_daily_loss, "open_positions": open_count,
-                "open_positions_limit": limits.max_open_positions, "trades_today": today,
+                "configured": True, "state": state, "currency": row.currency, "equity": row.account_equity,
+                "realised_today": facts.realised, "realised_week": facts.realised_week, "daily_loss_used": day,
+                "daily_loss_limit": limits.max_daily_loss, "weekly_loss_used": week, "weekly_loss_limit": limits.max_weekly_loss,
+                "open_positions": facts.open_trades, "open_positions_limit": limits.max_open_positions, "trades_today": facts.opened_today,
             }
         )
     )  # fmt: skip

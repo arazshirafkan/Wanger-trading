@@ -11,6 +11,7 @@ import itertools
 import math
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from statistics import NormalDist
 from typing import Any
 
@@ -46,6 +47,8 @@ class SimTrade:
     pnl: float = 0.0
     return_pct: float = 0.0
     reason: str = ""
+    fees: float = 0.0
+    slippage: float = 0.0  # already part of the fill prices; kept to show what it cost
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +80,8 @@ def simulate(bars: Bars, targets: Targets, cfg: SimConfig) -> SimResult:
         entry_fee = t.entry_price * t.quantity * cfg.fee_rate
         t.exit_index, t.exit_price, t.reason = i, fill, reason
         t.pnl = gross - fees - entry_fee
+        t.fees = fees + entry_fee
+        t.slippage += abs(price - fill) * t.quantity
         t.return_pct = t.pnl / (t.entry_price * t.quantity)
         trades.append(t)
         return gross - fees
@@ -93,7 +98,7 @@ def simulate(bars: Bars, targets: Targets, cfg: SimConfig) -> SimResult:
                     # Reserve the entry fee, so a fully allocated account does not go into debt.
                     quantity = cash * cfg.allocation / (fill * (1 + cfg.fee_rate))
                     cash -= fill * quantity * cfg.fee_rate
-                    trade = SimTrade(pending, i, fill, quantity)
+                    trade = SimTrade(pending, i, fill, quantity, slippage=abs(fill - o[i]) * quantity)
             pending = None
         if trade:
             in_market += 1
@@ -146,22 +151,115 @@ def metrics(result: SimResult, bars: Bars, cfg: SimConfig) -> dict[str, float | 
     wins, losses = [p for p in pnls if p > 0], [p for p in pnls if p < 0]
     downside = math.sqrt(float(np.mean(np.minimum(returns, 0) ** 2))) if len(returns) else 0.0
     enough = len(returns) >= 20
+    deepest = float(((peaks - equity) / peaks).max())
+    cagr = float((1 + total) ** (1 / years) - 1) if years >= 0.5 and total > -1 else None
+    fall = float((peaks - equity).max())
+    under = longest = 0
+    for below in equity < peaks:
+        under = under + 1 if below else 0
+        longest = max(longest, under)
+    hold = np.asarray([bars["open"][0], *bars["close"]], dtype=float)
+    hold_returns = np.diff(hold) / hold[:-1]
     return {
         "bars": len(result.equity),
         "trades": len(pnls),
         "total_return": float(total),
-        "cagr": float((1 + total) ** (1 / years) - 1) if years >= 0.5 and total > -1 else None,
-        "max_drawdown": float(((peaks - equity) / peaks).max()),
+        "net_profit": float(equity[-1] - cfg.initial_capital),
+        "cagr": cagr,
+        "annual_volatility": float(returns.std(ddof=1) * math.sqrt(cfg.bars_per_year)) if enough else None,
+        "max_drawdown": deepest,
+        "longest_drawdown_bars": longest,
+        "calmar": cagr / deepest if cagr is not None and deepest > 1e-12 else None,
+        "recovery_factor": float(equity[-1] - cfg.initial_capital) / fall if fall > 1e-9 else None,
         "sharpe": _sharpe(returns, cfg.bars_per_year),
         "sortino": float(returns.mean() / downside * math.sqrt(cfg.bars_per_year))
         if enough and downside > 1e-15
         else None,
         "win_rate": len(wins) / len(pnls) if len(pnls) >= 5 else None,
         "profit_factor": sum(wins) / -sum(losses) if losses and len(pnls) >= 5 else None,
+        "average_win": float(np.mean(wins)) if wins else None,
+        "average_loss": float(np.mean(losses)) if losses else None,
+        "expectancy": float(np.mean(pnls)) if len(pnls) >= 5 else None,
+        "average_bars_held": float(np.mean([t.exit_index - t.entry_index for t in result.trades]))
+        if pnls
+        else None,
+        "total_fees": sum(t.fees for t in result.trades),
+        "total_slippage": sum(t.slippage for t in result.trades),
         "average_trade_return": float(np.mean([t.return_pct for t in result.trades])) if pnls else None,
         "exposure": result.exposure,
         "buy_and_hold_return": bars["close"][-1] / bars["open"][0] - 1,
+        "buy_and_hold_max_drawdown": float((1 - hold / np.maximum.accumulate(hold)).max()),
+        "buy_and_hold_sharpe": _sharpe(hold_returns, cfg.bars_per_year),
     }
+
+
+def monthly_returns(equity: Sequence[float], ts: Sequence[float], initial: float) -> list[list[float | None]]:
+    """[year, month, return] per calendar month in UTC. The first and last month may be incomplete."""
+    last: dict[tuple[int, int], float] = {}
+    for value, t in zip(equity, ts, strict=True):
+        day = datetime.fromtimestamp(t, UTC)
+        last[(day.year, day.month)] = value
+    out: list[list[float | None]] = []
+    before = initial
+    for (year, month), value in last.items():
+        out.append([year, month, value / before - 1 if before > 0 else None])
+        before = value
+    return out
+
+
+def underwater(equity: Sequence[float], initial: float) -> list[float]:
+    """Fall from the highest value so far, as a negative fraction or zero."""
+    values = np.asarray(equity, dtype=float)
+    peaks = np.maximum(np.maximum.accumulate(values), initial)
+    return [float(x) for x in values / peaks - 1]
+
+
+def optimisation(
+    bars: Bars, grid: Sequence[dict[str, float]], targets: Sequence[Targets], cfg: SimConfig, split: int
+) -> dict[str, Any]:
+    """Every parameter set on the first 70% and on the unseen rest.
+
+    ``rank_correlation`` tells whether doing well before helped afterwards. Near zero or below, choosing the best row
+    means choosing luck.
+    """
+    parts = (slice_bars(bars, 0, split), slice_bars(bars, split, len(bars["close"])))
+    rows: list[dict[str, Any]] = []
+    for params, t in zip(grid, targets, strict=True):
+        before = metrics(simulate(parts[0], t[:split], cfg), parts[0], cfg)
+        after = metrics(simulate(parts[1], t[split:], cfg), parts[1], cfg)
+        keys = ("sharpe", "total_return", "max_drawdown", "trades")
+        rows.append(
+            {
+                "params": params,
+                "in_sample": {k: before[k] for k in keys},
+                "out_of_sample": {k: after[k] for k in keys},
+            }
+        )
+    pairs = [(r["in_sample"]["sharpe"], r["out_of_sample"]["sharpe"]) for r in rows]
+    known = np.asarray([p for p in pairs if p[0] is not None and p[1] is not None], dtype=float)
+    correlation = None
+    if len(known) >= 8:
+        ranks = np.apply_along_axis(_ranks, 0, known)
+        if ranks.std(axis=0).min() > 0:
+            correlation = float(np.corrcoef(ranks.T)[0, 1])
+    order = sorted(range(len(rows)), key=lambda i: -(rows[i]["in_sample"]["sharpe"] if rows[i]["in_sample"]["sharpe"] is not None else -math.inf))  # fmt: skip
+    return {"rows": [{**rows[i], "is_default": i == 0} for i in order], "rank_correlation": correlation}
+
+
+def _ranks(x: np.ndarray) -> np.ndarray:
+    """Ranks where equal values share their mean rank (Spearman)."""
+    _, inverse, counts = np.unique(x, return_inverse=True, return_counts=True)
+    ends = np.cumsum(counts)
+    return np.asarray((ends - (counts - 1) / 2)[inverse])
+
+
+LIMITATIONS = [
+    "survivorship",
+    "one_instrument",
+    "next_open_fill",
+    "no_funding_or_borrowing_cost",
+    "unlimited_liquidity",
+]
 
 
 def monte_carlo(
@@ -317,6 +415,7 @@ def diagnostics(
                 "total_return": m["total_return"],
             }
         )
+    tuned = optimisation(bars, grid, targets, cfg, split) if len(targets) > 1 else None
     walk = walk_forward(bars, grid, targets, cfg)
     dsr = deflated_sharpe(_returns(results[0].equity, cfg.initial_capital), sharpes, cfg.bars_per_year)
 
@@ -346,6 +445,15 @@ def diagnostics(
         )
     if dsr is not None and dsr < 0.95:
         flags.append({"code": "deflated_sharpe_low", "severity": "medium", "value": dsr, "threshold": 0.95})
+    if tuned and tuned["rank_correlation"] is not None and tuned["rank_correlation"] < 0.2:
+        flags.append(
+            {
+                "code": "optimisation_does_not_carry_over",
+                "severity": "high",
+                "value": tuned["rank_correlation"],
+                "threshold": 0.2,
+            }
+        )
     if walk and walk["combined_test_return"] <= 0:
         flags.append(
             {
@@ -362,6 +470,8 @@ def diagnostics(
         "walk_forward": walk,
         "sensitivity": sensitivity,
         "trials": len(targets),
+        "optimisation": tuned,
+        "limitations": LIMITATIONS,
         "deflated_sharpe_probability": dsr,
         "monte_carlo": monte_carlo(results[0].trades, cfg),
         "flags": flags,

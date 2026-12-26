@@ -17,7 +17,7 @@ from backend.core.money import ZERO, is_multiple
 from backend.modules.performance.domain import trading_session
 from backend.modules.risk.domain import CostModel, Direction, InstrumentSpec, risk_reward, round_trip, sign
 
-RULESET_VERSION = "guardian-1.0"
+RULESET_VERSION = "guardian-1.1"
 Severity = Literal["blocker", "warning", "info"]
 
 DEFAULT_WEIGHTS: dict[str, int] = {
@@ -39,6 +39,7 @@ DEFAULT_WEIGHTS: dict[str, int] = {
     "costs_vs_target": 5,
     "leverage_within_limit": 10,
     "daily_loss_limit": 15,
+    "weekly_loss_limit": 10,
     "open_positions_limit": 5,
     "user_rules": 15,
 }
@@ -50,6 +51,7 @@ class Limits:
     max_risk_per_trade: Decimal = Decimal("0.01")
     max_leverage: Decimal = Decimal("1")
     max_daily_loss: Decimal = Decimal("0.03")
+    max_weekly_loss: Decimal = Decimal("0.06")
     max_open_positions: int = 5
     min_reward_risk: Decimal = Decimal("1.5")
 
@@ -91,6 +93,7 @@ class Context:
     now: datetime
     market_price: Decimal | None = None
     realised_today: Decimal | None = None
+    realised_week: Decimal | None = None  # the last seven days, today included
     open_positions: int | None = None
     trades_today: int | None = None
     user_rules: Sequence[UserRule] = ()
@@ -265,6 +268,13 @@ def assess(plan: Plan, ctx: Context, weights: dict[str, int] | None = None) -> A
         planned = lost + (risk_fraction or ZERO)
         add("daily_loss_limit", planned <= ctx.limits.max_daily_loss, "blocker", lost=lost, with_trade=planned,
             limit=ctx.limits.max_daily_loss)  # fmt: skip
+    if ctx.realised_week is None:
+        add("weekly_loss_limit", None, "blocker")
+    else:
+        lost = max(-ctx.realised_week, ZERO) / ctx.equity
+        planned = lost + (risk_fraction or ZERO)
+        add("weekly_loss_limit", planned <= ctx.limits.max_weekly_loss, "blocker", lost=lost, with_trade=planned,
+            limit=ctx.limits.max_weekly_loss)  # fmt: skip
     add("open_positions_limit", None if ctx.open_positions is None else ctx.open_positions < ctx.limits.max_open_positions,
         "warning", open=ctx.open_positions, limit=ctx.limits.max_open_positions)  # fmt: skip
 

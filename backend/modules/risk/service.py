@@ -18,6 +18,7 @@ LIMIT_KINDS = (
     "max_risk_per_trade",
     "max_leverage",
     "max_daily_loss",
+    "max_weekly_loss",
     "max_open_positions",
     "min_reward_risk",
 )
@@ -44,6 +45,7 @@ def limits_of(profile: RiskProfile) -> Limits:
         max_risk_per_trade=values.get("max_risk_per_trade", base.max_risk_per_trade),
         max_leverage=values.get("max_leverage", base.max_leverage),
         max_daily_loss=values.get("max_daily_loss", base.max_daily_loss),
+        max_weekly_loss=values.get("max_weekly_loss", base.max_weekly_loss),
         max_open_positions=int(values.get("max_open_positions", base.max_open_positions)),
         min_reward_risk=values.get("min_reward_risk", base.min_reward_risk),
     )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import logging
 import time as _time
 from collections.abc import Callable
@@ -14,7 +15,13 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from backend.adapters.base import TIMEFRAMES, MarketDataProvider, ProviderCandle, ProviderError
+from backend.adapters.base import (
+    TIMEFRAMES,
+    MarketDataProvider,
+    ProviderCandle,
+    ProviderError,
+    ProviderQuote,
+)
 from backend.adapters.registry import KNOWN, fx_source, providers
 from backend.core.clock import utcnow
 from backend.core.db import session_factory
@@ -45,11 +52,12 @@ class QuoteView:
     freshness: str  # live | delayed | stale | closed
     market_open: bool | None
     error: str | None = None
+    fallback: bool = False  # another venue answered because the instrument's own source did not
 
     @property
     def tradable(self) -> bool:
-        """The paper engine executes only on live quotes from an open market."""
-        return self.freshness == "live" and self.market_open is not False
+        """The paper engine executes only on live quotes of the instrument's own, open market."""
+        return self.freshness == "live" and self.market_open is not False and not self.fallback
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +71,7 @@ class CandleSeries:
     missing_bars: int
     price_kind: str
     error: str | None = None
+    fallback: bool = False
 
 
 # --- provider calls and health -------------------------------------------------------------
@@ -163,8 +172,86 @@ def _freshness(quote: Quote, realtime: bool, open_: bool | None, now: datetime) 
     return "delayed" if age <= DELAYED_AGE else "stale"
 
 
-def get_quote(db: Session, instrument: Instrument, *, max_age: timedelta = QUOTE_TTL) -> QuoteView:
-    """Latest quote. If the provider fails, returns the stored one labelled stale, or raises."""
+# The same pair on another venue. Its prices differ slightly, so it is only ever shown under its own name: it never
+# fills orders, values portfolios or feeds backtests, and it is not stored with the instrument's own data.
+FALLBACKS = {
+    ("coinbase", ours): ("kraken", theirs)
+    for ours, theirs in {
+        "BTC-USD": "XBTUSD", "ETH-USD": "ETHUSD", "SOL-USD": "SOLUSD", "XRP-USD": "XRPUSD", "ADA-USD": "ADAUSD",
+        "DOGE-USD": "XDGUSD", "LTC-USD": "LTCUSD", "LINK-USD": "LINKUSD", "AVAX-USD": "AVAXUSD", "DOT-USD": "DOTUSD",
+        "BCH-USD": "BCHUSD", "BTC-EUR": "XBTEUR", "ETH-EUR": "ETHEUR", "ETH-BTC": "ETHXBT",
+    }.items()
+}  # fmt: skip
+
+
+def _fallback(instrument: Instrument) -> tuple[MarketDataProvider, str] | None:
+    source, symbol = FALLBACKS.get((instrument.source_id or "", instrument.source_symbol or ""), ("", ""))
+    provider = providers().get(source)
+    return (provider, symbol) if provider else None
+
+
+_FALLBACK_QUOTES: dict[tuple[str, str], tuple[float, ProviderQuote]] = {}
+
+
+def _fallback_quote(db: Session, instrument: Instrument, error: str) -> QuoteView | None:
+    if (found := _fallback(instrument)) is None:
+        return None
+    provider, symbol = found
+    key, now = (provider.info.id, symbol), _time.monotonic()
+    cached = _FALLBACK_QUOTES.get(key)
+    if cached is None or now - cached[0] > QUOTE_TTL.total_seconds():
+        try:
+            q = call_provider(db, provider.info.id, lambda: provider.get_quote(symbol))
+        except ProviderError:
+            return None
+        _FALLBACK_QUOTES[key] = cached = (now, q)
+    q = cached[1]
+    fresh = "live" if utcnow() - q.ts <= LIVE_AGE else "delayed"
+    return QuoteView(
+        q.bid, q.ask, q.last, q.volume_24h, provider.info.id, q.ts, q.ts, fresh, True, error, fallback=True
+    )
+
+
+def _fallback_candles(db: Session, instrument: Instrument, timeframe: str, start: datetime, end: datetime, limit: int, error: str) -> CandleSeries | None:  # fmt: skip
+    """A whole series from the other venue. Two venues are never mixed within one series."""
+    if (found := _fallback(instrument)) is None:
+        return None
+    provider, symbol = found
+    try:
+        fetched = call_provider(
+            db, provider.info.id, lambda: provider.get_historical_candles(symbol, timeframe, start, end)
+        )
+    except ProviderError:
+        return None
+    now, span = utcnow(), timedelta(seconds=TIMEFRAMES[timeframe])
+    rows = [
+        Candle(
+            instrument_id=instrument.id, timeframe=timeframe, ts=c.ts, open=c.open, high=c.high, low=c.low, close=c.close,
+            volume=c.volume, is_closed=c.ts + span <= now, source_id=provider.info.id, ingested_at=now,
+        )
+        for c in {c.ts: c for c in fetched if _valid(c)}.values()
+    ][-limit:]  # fmt: skip
+    if not rows:
+        return None
+    expected = int((rows[-1].ts - rows[0].ts) / span) + 1
+    return CandleSeries(
+        rows,
+        provider.info.id,
+        timeframe,
+        now,
+        "live",
+        expected,
+        expected - len(rows),
+        "ohlc",
+        error,
+        fallback=True,
+    )
+
+
+def get_quote(
+    db: Session, instrument: Instrument, *, max_age: timedelta = QUOTE_TTL, allow_fallback: bool = False
+) -> QuoteView:
+    """Latest quote. If the provider fails: another venue when allowed, the stored quote labelled stale, or an error."""
     provider = provider_for(instrument)
     row = db.get(Quote, instrument.id, populate_existing=True)
     error = None
@@ -194,6 +281,8 @@ def get_quote(db: Session, instrument: Instrument, *, max_age: timedelta = QUOTE
             row = db.get(Quote, instrument.id, populate_existing=True)
         except ProviderError as exc:
             error = str(exc)
+    if error and allow_fallback and (other := _fallback_quote(db, instrument, error)):
+        return other
     if row is None:
         raise UnavailableError(
             "market_data_unavailable", "no market data is available", symbol=instrument.symbol, reason=error
@@ -260,7 +349,8 @@ def _ingest(
         with session_factory().begin() as own:
             own.add(IngestionJob(**job, status="failed", error=str(exc)[:300]))
         return str(exc)
-    good = [c for c in fetched if _valid(c)]
+    valid = [c for c in fetched if _valid(c)]
+    good = list({c.ts: c for c in valid}.values())  # a repeated bar would make the whole insert fail
     rows = [
         {
             "instrument_id": instrument.id,
@@ -303,7 +393,13 @@ def _ingest(
                 )
             )
         own.add(
-            IngestionJob(**job, status="succeeded", rows=len(rows), rejected_rows=len(fetched) - len(good))
+            IngestionJob(
+                **job,
+                status="succeeded",
+                rows=len(rows),
+                rejected_rows=len(fetched) - len(valid),
+                duplicate_rows=len(valid) - len(good),
+            )
         )
     return None
 
@@ -315,7 +411,7 @@ def floor_time(moment: datetime, timeframe: str) -> datetime:
 
 def get_candles(
     db: Session, instrument: Instrument, timeframe: str, *, start: datetime | None = None, end: datetime | None = None,
-    limit: int = 300, refresh: bool = True, closed_only: bool = False,
+    limit: int = 300, refresh: bool = True, closed_only: bool = False, allow_fallback: bool = False,
 ) -> CandleSeries:  # fmt: skip
     if timeframe not in TIMEFRAMES:
         raise ValidationError(
@@ -374,6 +470,12 @@ def get_candles(
     rows = list(
         db.scalars(query.order_by(Candle.ts.desc()).limit(MAX_BARS).execution_options(populate_existing=True))
     )[::-1]
+    # Stored bars that miss only the newest ones are better than a different venue's whole series.
+    if (
+        error and allow_fallback and (not rows or end - rows[-1].ts > span * 3)
+        and (other := _fallback_candles(db, instrument, timeframe, start, end, limit, error))
+    ):  # fmt: skip
+        return other
     if not rows and error:
         raise UnavailableError(
             "market_data_unavailable", "no market data is available", symbol=instrument.symbol, reason=error
@@ -406,6 +508,44 @@ def get_candles(
         trimmed, provider.info.id, timeframe, coverage.fetched_at if coverage else None, freshness, expected, missing,
         provider.info.price_kind, error,
     )  # fmt: skip
+
+
+def quality(db: Session, instrument: Instrument, timeframe: str, bars: int = 1000) -> dict[str, Any]:
+    """What is known about the stored series: gaps, rejected and repeated rows, and when it was fetched."""
+    provider, span = provider_for(instrument), timedelta(seconds=TIMEFRAMES[timeframe])
+    calendar, now = instrument.exchange.calendar, utcnow()
+    mine = (Candle.instrument_id == instrument.id, Candle.timeframe == timeframe)
+    times = sorted(db.scalars(select(Candle.ts).where(*mine).order_by(Candle.ts.desc()).limit(bars)))
+    gaps: list[dict[str, Any]] = []
+    expected = missing = 0
+    comparable = provider.info.price_kind == "ohlc" and calendar != "none"
+    for before, after in itertools.pairwise(times) if comparable else ():
+        expected += 1
+        cursor, absent = before + span, []
+        while cursor < after:
+            if calendars.bar_expected(calendar, cursor, TIMEFRAMES[timeframe]):
+                absent.append(cursor)
+            cursor += span
+        if absent:
+            missing, expected = missing + len(absent), expected + len(absent)
+            gaps.append({"start": absent[0], "end": absent[-1], "bars": len(absent)})
+    jobs = list(
+        db.scalars(
+            select(IngestionJob).where(IngestionJob.instrument_id == instrument.id, IngestionJob.timeframe == timeframe)
+            .order_by(IngestionJob.created_at.desc()).limit(200)
+        )
+    )  # fmt: skip
+    coverage = db.get(CandleCoverage, (instrument.id, timeframe))
+    return {
+        "source": provider.info.id, "timeframe": timeframe, "calendar": calendar, "exchange_timezone": instrument.exchange.timezone,
+        "stored_timezone": "UTC", "currency": instrument.quote_currency, "price_kind": provider.info.price_kind, "bars": len(times),
+        "first": times[0] if times else None, "last": times[-1] if times else None, "gaps_checked": comparable,
+        "expected": expected if comparable else None, "missing": missing if comparable else None, "gaps": gaps[-20:],
+        "fetched_at": coverage.fetched_at if coverage else None, "fetches": len(jobs),
+        "failed_fetches": sum(j.status == "failed" for j in jobs), "rejected_rows": sum(j.rejected_rows for j in jobs),
+        "duplicate_rows": sum(j.duplicate_rows for j in jobs), "last_error": next((j.error for j in jobs if j.error), None),
+        "corporate_actions": "adjusted_for_splits" if provider.info.id == "twelve_data" else "not_applicable", "checked_at": now,
+    }  # fmt: skip
 
 
 def bars_dict(candles: list[Candle]) -> dict[str, list[float]]:

@@ -44,7 +44,7 @@ class TestMarket:
         assert max(rows) < 6000
 
     def test_outage_never_invents_a_price(self, api):
-        DOWN.add("coinbase")
+        DOWN.update({"coinbase", "kraken"})  # the second venue too, or it would answer under its own name
         r = api.http.get(
             f"/api/v1/market/{api.instrument('ETH-EUR') if 'ETH-EUR' in api._symbols else api.instrument('SOL-USD')}/quote"
         )
