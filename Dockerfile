@@ -11,7 +11,7 @@ RUN --mount=type=secret,id=ca,required=false \
 COPY apps/web ./
 RUN npm run build
 
-FROM python:3.12-slim-bookworm AS deps
+FROM python:3.15-slim-bookworm AS deps
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
@@ -19,7 +19,7 @@ RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca; fi; \
     UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never uv sync --frozen --no-dev
 
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 RUN useradd --uid 10001 --create-home wanger && mkdir -p /data/uploads && chown -R wanger /data
 WORKDIR /app
 COPY --from=deps /app/.venv ./.venv
