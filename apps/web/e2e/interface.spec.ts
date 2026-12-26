@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { api, expect, instrument, register, test } from './helpers'
 
@@ -104,12 +105,18 @@ test('the keyboard jumps to a page or an instrument', async ({ page }) => {
 })
 
 test('a tab left open during a release loads the new version, and a broken page says so', async ({ page, clean }) => {
+  // The page of the previous release: its scanner has a name that the server no longer knows.
+  const scanner = readdirSync('dist/assets').find((f) => /^Scanner-.*\.js$/.test(f))!
+  const old = JSON.stringify({ imports: { [`/assets/${scanner}`]: '/assets/Scanner-old.js' } })
+  await page.route((url) => url.pathname === '/', async (r) => {
+    const body = (await (await r.fetch()).text()).replace('<head>', `<head><script type="importmap">${old}</script>`)
+    await r.fulfill({ contentType: 'text/html', body })
+  }, { times: 1 })
   await page.goto('/')
-  let gone = 0
-  await page.route(/assets\/Scanner-.*\.js/, (r) => (gone++ < 1 ? r.fulfill({ status: 404, body: '', headers: { 'cache-control': 'no-store' } }) : r.continue()))
+  const gone = page.waitForResponse('**/assets/Scanner-old.js')
   await page.getByRole('link', { name: 'Scanner', exact: true }).click()
+  expect((await gone).status()).toBe(404)
   await expect(page.getByRole('heading', { name: 'Scanner', level: 1 })).toBeVisible()
-  expect(gone).toBeGreaterThan(1)
 
   await page.route(/assets\/Journal-.*\.js/, (r) => r.fulfill({ status: 404, body: '', headers: { 'cache-control': 'no-store' } }))
   await page.getByRole('link', { name: 'Trading journal' }).click()
