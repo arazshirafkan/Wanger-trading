@@ -1,0 +1,124 @@
+# Required checks. None of them calls a market-data, AI or sign-in provider; see providers.yml for those.
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+
+env:
+  WANGER_TEST_DATABASE_URL: postgresql+psycopg://wanger:wanger@localhost:5432/wanger_test
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: API types match the contract
+        run: npm run gen:api && git diff --exit-code src/api/schema.d.ts
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services: &services
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: wanger, POSTGRES_PASSWORD: wanger, POSTGRES_DB: wanger_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U wanger" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - *checkout
+      - &uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --frozen
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - name: Unit and financial reference tests
+        run: uv run pytest tests/unit tests/financial -q
+      - name: Integration, migration and security tests
+        run: uv run pytest tests/integration tests/security tests/evaluation -q -n 4
+      - name: API contract is up to date
+        run: uv run python -m backend.cli openapi packages/contracts/openapi.json && git diff --exit-code packages/contracts
+
+  browser:
+    name: browser (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { browser: [chromium, firefox, webkit] }
+    services: *services
+    steps:
+      - *checkout
+      - *node
+      - *uv
+      - run: uv sync --frozen
+      - run: npm ci --no-fund && npm run build
+        working-directory: apps/web
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: apps/web
+      - run: npm run e2e
+        working-directory: apps/web
+        env: { WANGER_E2E_BROWSERS: "${{ matrix.browser }}" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: "browser-report-${{ matrix.browser }}", path: apps/web/playwright-report, retention-days: 7 }
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - name: Build and start the stack as the README says
+        run: sh scripts/init-env.sh && docker compose up --build --detach
+      - name: The stack is ready and serves the application
+        run: |
+          for _ in $(seq 30); do curl -fsS localhost:8000/ready | tee ready.json; grep -q '"worker":"ok"' ready.json && break; sleep 2; done
+          grep -q '"database":"ok","redis":"ok","worker":"ok"' ready.json
+          curl -fsS localhost:8000/ | grep -q '<div id="root">'
+      - name: Back up and prove the backup restores
+        run: |
+          prefix=$(docker compose run --rm -T ops backup)
+          docker compose run --rm -T ops verify "$prefix"
+      - name: Production refuses insecure settings
+        run: |
+          if docker run --rm -e WANGER_ENV=production wanger-trading:local python -c "import backend.api.main"; then exit 1; fi
+      - name: Production overlay is valid
+        run: WANGER_DOMAIN=example.com docker compose -f docker-compose.yml -f infrastructure/compose.production.yml config --quiet
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 100
+
+  repository:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: No secrets anywhere in the history
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact --no-banner
+      - *uv
+      - run: uv sync --frozen
+      - name: Documentation is complete and its links work
+        run: uv run python scripts/check_docs.py
+      - name: Python dependencies have no known vulnerabilities
+        run: uv export --frozen -q -o requirements.txt && uv run pip-audit -r requirements.txt --disable-pip --require-hashes
+      - name: JavaScript dependencies have no known vulnerabilities
+        run: npm audit --prefix apps/web --package-lock-only

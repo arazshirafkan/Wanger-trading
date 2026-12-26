@@ -1,0 +1,176 @@
+import { api, expect, instrument, register, test } from './helpers'
+
+const BTC = 'BTC-USD — Bitcoin / US dollar'
+
+test('a favourite is starred, scanned and ordered in a watchlist', async ({ page }) => {
+  await register(page)
+  await page.goto(`/market?i=${await instrument(page, 'BTC-USD')}`)
+  await page.getByRole('button', { name: 'Add BTC-USD to favourites' }).click()
+  await expect(page.getByRole('button', { name: 'Remove BTC-USD from favourites' })).toBeVisible()
+  await page.getByRole('link', { name: 'Scanner', exact: true }).click()
+  // The worker measures the instruments in the background after the server starts.
+  await expect(async () => {
+    await page.waitForLoadState('networkidle') // a reload in the middle of loading is reported as an error by some engines
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Results' }).getByRole('row')).not.toHaveCount(0, { timeout: 2000 })
+  }).toPass({ timeout: 60_000 })
+  await page.getByRole('combobox', { name: 'Watchlist' }).selectOption({ label: 'Favourites' })
+  await expect(page.getByText(/^1 of \d+ measured instruments match/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Results' }).getByRole('link', { name: 'BTC-USD' })).toBeVisible()
+
+  await page.goto('/watchlists')
+  const list = page.getByRole('region', { name: 'Favourites' })
+  await expect(list.getByRole('link', { name: 'BTC-USD' })).toBeVisible()
+  await page.getByLabel('Instrument').selectOption({ label: 'ETH-USD — Ether / US dollar' })
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(list.getByRole('link')).toHaveText(['BTC-USD', 'ETH-USD'])
+  await page.getByRole('button', { name: 'Move ETH-USD up' }).click()
+  await expect(list.getByRole('link')).toHaveText(['ETH-USD', 'BTC-USD'])
+  await page.reload()
+  await expect(list.getByRole('link')).toHaveText(['ETH-USD', 'BTC-USD'])
+})
+
+test('an alert fires once and is told under the bell', async ({ page }) => {
+  await register(page)
+  await page.goto('/alerts')
+  await page.getByRole('button', { name: 'New alert' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Instrument').selectOption({ label: BTC })
+  await expect(dialog.getByText(/The price is [\d,.]+ now/)).toBeVisible()
+  await dialog.getByLabel('Name').fill('Above a thousand')
+  await dialog.getByRole('textbox', { name: 'Value' }).fill('1000')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('region', { name: 'Your alerts' }).getByText('Above a thousand')).toBeVisible()
+  await expect(async () => {
+    await page.waitForLoadState('networkidle') // a reload in the middle of loading is reported as an error by some engines
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'What fired' }).getByRole('row')).toHaveCount(2, { timeout: 2000 })
+  }).toPass({ timeout: 45_000 })
+  await page.getByRole('button', { name: /Notifications/ }).click()
+  await page.getByRole('link', { name: /Alert “Above a thousand” fired: BTC-USD at/ }).click()
+  await expect(page).toHaveURL(/\/market\?i=/)
+})
+
+test('indicators and drawings stay on the chart', async ({ page }) => {
+  await register(page)
+  await page.goto(`/market?i=${await instrument(page, 'BTC-USD')}`)
+  // No dash behind the name: the value of the latest bar is shown, the forming one included.
+  await expect(page.getByRole('figure').first()).toContainText(/Simple average 50\s*\d+,\d{3}/)
+  await page.getByRole('button', { name: 'Indicators' }).click()
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Indicator' }).selectOption('rsi')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByText(/^RSI 14/)).toBeVisible()
+
+  // A level by pointer, and the same tools by numbers for the keyboard.
+  await page.getByRole('button', { name: 'Horizontal level' }).click()
+  await expect(page.getByText('Click the chart to place point 1 of 1.')).toBeVisible()
+  await page.locator('figure canvas').first().scrollIntoViewIfNeeded()
+  const box = (await page.locator('figure .tv-lightweight-charts').first().boundingBox())!
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3)
+  await page.getByRole('button', { name: /^Drawings/ }).click()
+  await expect(page.getByRole('dialog').getByRole('row')).toHaveCount(2)
+  await page.reload()
+  await page.getByRole('button', { name: /^Drawings/ }).click()
+  await expect(page.getByRole('dialog').getByRole('row')).toHaveCount(2)
+})
+
+test('the analysis lists its evidence and its limits', async ({ page }) => {
+  await register(page)
+  await page.goto(`/market?i=${await instrument(page, 'BTC-USD')}`)
+  await expect(page.getByRole('heading', { name: 'Balance of conditions' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Evidence' }).getByRole('row')).toHaveCount(10)
+  await expect(page.getByText('It is not a probability and not a signal.')).toBeVisible()
+  await expect(page.getByText('It describes the past and does not predict.')).toBeVisible()
+  await page.getByRole('button', { name: 'Data quality' }).click()
+  await expect(page.getByText('Traded prices')).toBeVisible()
+  // An instrument without a source says so and shows no figures.
+  await page.goto(`/market?i=${await instrument(page, 'ES')}`)
+  await expect(page.getByRole('heading', { name: 'Balance of conditions' })).toHaveCount(0)
+})
+
+test('two charts are saved as a layout', async ({ page }) => {
+  await register(page)
+  await page.goto('/charts')
+  await page.getByRole('combobox', { name: 'Charts' }).selectOption('2')
+  await page.getByLabel('Chart 2').selectOption({ label: 'ETH-USD — Ether / US dollar' })
+  await page.getByRole('button', { name: 'Save as new layout' }).click()
+  await page.getByRole('dialog').getByLabel('Name').fill('Two majors')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await page.reload()
+  await page.getByRole('combobox', { name: 'Layout' }).selectOption({ label: 'Two majors' })
+  await expect(page.getByLabel('Chart 2').locator('option:checked')).toHaveText('ETH-USD — Ether / US dollar')
+})
+
+test('a portfolio is measured and rebalanced on paper only', async ({ page }) => {
+  await register(page)
+  const p = await api<{ id: string }>(page, 'POST', '/portfolios', { name: 'Core', currency: 'USD', cash: '1000' })
+  for (const [symbol, quantity] of [['BTC-USD', '0.1'], ['ETH-USD', '1']] as const) await api(page, 'PUT', `/portfolios/${p.id}/positions`, { instrument_id: await instrument(page, symbol), quantity, average_price: '100' })
+  await page.goto('/portfolio')
+  await expect(page.getByRole('region', { name: 'Value at risk and expected shortfall' }).getByRole('row')).toHaveCount(5)
+  await page.getByLabel('Target weights').selectOption({ label: 'Equal' })
+  await page.getByLabel('Cash (%)').fill('10')
+  await page.getByRole('button', { name: 'Calculate' }).click()
+  await expect(page.getByRole('region', { name: 'Rebalancing' }).getByRole('cell', { name: '45.0%' })).not.toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Holdings' }).getByRole('cell', { name: '0.1', exact: true })).toBeVisible()
+})
+
+test('risk tools size from volatility, find the liquidation and stress by class', async ({ page }) => {
+  await register(page)
+  await api(page, 'POST', '/risk/profiles', { name: 'Main', account_equity: '10000' })
+  const p = await api<{ id: string }>(page, 'POST', '/portfolios', { name: 'Core', currency: 'USD', cash: '1000' })
+  await api(page, 'PUT', `/portfolios/${p.id}/positions`, { instrument_id: await instrument(page, 'BTC-USD'), quantity: '0.1', average_price: '100' })
+  await page.goto('/risk')
+  await page.getByRole('button', { name: 'Position size' }).click()
+  const margin = page.locator('section', { has: page.getByRole('heading', { name: 'Margin and liquidation' }) })
+  await margin.getByLabel('Entry price').fill('100')
+  await margin.getByLabel('Position value').fill('1000')
+  await margin.getByLabel('Leverage').fill('10')
+  await margin.getByLabel('Stop loss').fill('85')
+  await margin.getByRole('button', { name: 'Calculate' }).click()
+  await expect(margin.getByText('Liquidation comes before your stop.')).toBeVisible()
+  await expect(margin.getByText('100.00 USD')).toBeVisible()
+  const vol = page.locator('section', { has: page.getByRole('heading', { name: 'Stop and size from volatility' }) })
+  await vol.getByLabel('Instrument').selectOption({ label: BTC })
+  await vol.getByLabel('Entry price').fill('50000')
+  await vol.getByRole('button', { name: 'Calculate' }).click()
+  await expect(vol.getByRole('status').getByText('ATR')).toBeVisible()
+  await page.getByRole('button', { name: 'Exposure and stress' }).click()
+  await page.getByRole('button', { name: 'Crypto falls by half' }).click()
+  await expect(page.getByText('Equity after')).toBeVisible()
+})
+
+test('a stop-limit order waits with both of its prices', async ({ page }) => {
+  await register(page)
+  await api(page, 'POST', '/paper/accounts', { name: 'Practice', initial_balance: '100000' })
+  await page.goto('/paper')
+  await page.getByLabel('Instrument').selectOption({ label: BTC })
+  await page.getByRole('combobox', { name: 'Type' }).selectOption({ label: 'Stop-limit' })
+  await page.getByLabel('Quantity').fill('0.01')
+  await page.getByRole('textbox', { name: 'Stop', exact: true }).fill('90000')
+  await page.getByRole('textbox', { name: /^Limit/ }).fill('90500')
+  await page.getByRole('button', { name: 'Place simulated order' }).click()
+  await expect(page.getByText('90,000.00 → 90,500.00')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible()
+})
+
+test('two backtests are compared', async ({ page }) => {
+  await register(page)
+  await page.goto('/strategies/new')
+  await page.getByLabel('Name', { exact: true }).first().fill('Confirmed')
+  await page.getByRole('button', { name: 'Trend, confirmed higher up' }).click()
+  await page.getByRole('button', { name: 'Create strategy' }).click()
+  for (const symbol of ['BTC-USD — Bitcoin / US dollar', 'ETH-USD — Ether / US dollar']) {
+    await page.getByLabel('Instrument').selectOption({ label: symbol })
+    await page.getByRole('button', { name: 'Run backtest' }).click()
+    await expect(page.getByRole('heading', { name: 'Returns by month' })).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByRole('heading', { name: 'Every parameter set tried' })).toBeVisible()
+    await page.getByRole('link', { name: 'Strategy lab' }).click()
+    await page.getByRole('link', { name: 'Confirmed' }).first().click()
+  }
+  await expect(page).toHaveURL(/\/strategies\/[0-9a-f-]+$/)
+  for (const symbol of ['BTC-USD', 'ETH-USD']) await page.getByRole('checkbox', { name: `Select ${symbol}` }).check()
+  await page.getByRole('button', { name: 'Compare 2 selected' }).click()
+  await expect(page.getByRole('heading', { name: 'Compare backtests', level: 1 })).toBeVisible()
+  await expect(page.getByText('Also different: instrument.')).toBeVisible()
+})

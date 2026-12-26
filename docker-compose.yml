@@ -1,0 +1,81 @@
+# Local or single-server stack: `sh scripts/init-env.sh && docker compose up --build -d`
+# Everything listens on 127.0.0.1 only. For a public server add infrastructure/compose.production.yml.
+name: wanger
+
+x-app: &app
+  build: .
+  image: wanger-trading:local
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  env_file: [{ path: .env, required: true }]
+  environment: &env
+    WANGER_DATABASE_URL: postgresql+psycopg://wanger:${POSTGRES_PASSWORD:?run scripts/init-env.sh first}@postgres:5432/wanger
+    WANGER_REDIS_URL: redis://redis:6379/0
+    WANGER_SECRET_KEY: ${WANGER_SECRET_KEY:?run scripts/init-env.sh first}
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  volumes: [uploads:/data/uploads]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: wanger, POSTGRES_DB: wanger, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh first}" }
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U wanger -d wanger"], interval: 3s, timeout: 3s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Holds rate-limit counters only, so nothing is written to disk.
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 64mb, --maxmemory-policy, volatile-ttl]
+    healthcheck: { test: [CMD, redis-cli, ping], interval: 3s, timeout: 3s, retries: 20 }
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: [sh, -c, "alembic upgrade head && python -m backend.cli seed"]
+    healthcheck: { disable: true }
+    depends_on: { postgres: { condition: service_healthy } }
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:${WANGER_HTTP_PORT:-8000}:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: [python, -m, backend.workers.main]
+    healthcheck: { disable: true } # its heartbeat is reported by /ready on the API
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Optional language model on this computer, free and private; needs about 5 GB of memory. See .env.example.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ai]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    volumes: [ollama:/root/.ollama]
+
+  # docker compose run --rm ops backup | verify <file> | restore <file>
+  ops:
+    image: postgres:16-alpine
+    profiles: [ops]
+    entrypoint: [sh, /scripts/ops.sh]
+    environment:
+      DATABASE_URL: postgresql://wanger:${POSTGRES_PASSWORD:?run scripts/init-env.sh first}@postgres:5432/wanger
+      UPLOAD_DIR: /data/uploads
+      BACKUP_DIR: /backups
+    volumes: ["./scripts:/scripts:ro", "./backups:/backups", "uploads:/data/uploads"]
+    depends_on: { postgres: { condition: service_healthy } }
+
+volumes:
+  postgres:
+  uploads:
+  ollama:

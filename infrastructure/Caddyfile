@@ -1,0 +1,9 @@
+# Certificates are requested and renewed automatically (Let's Encrypt, free).
+{$WANGER_DOMAIN} {
+	encode zstd gzip
+	# The API sets every security header, HSTS included.
+	# Replaces any X-Forwarded-For a client sent, matching WANGER_TRUSTED_PROXY_HOPS=1.
+	reverse_proxy api:8000 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

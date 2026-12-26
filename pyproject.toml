@@ -1,0 +1,70 @@
+[project]
+name = "wanger-trading"
+version = "0.1.0"
+description = "Wanger Trading - financial decision intelligence platform (backend)"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic[email]>=2.9",
+  "pydantic-settings>=2.6",
+  "sqlalchemy>=2.0.36",
+  "alembic>=1.14",
+  "psycopg[binary]>=3.2",
+  "redis>=5.2",
+  "httpx>=0.28",
+  "argon2-cffi>=23.1",
+  "pyjwt[crypto]>=2.10",
+  "python-multipart>=0.0.18",
+  "numpy>=2.1",
+  "holidays>=0.60",
+  "tzdata>=2024.2",
+  "websockets>=15",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-xdist>=3.6",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pip-audit>=2.7",
+    "types-redis",
+    "ta-lib>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM", "RUF"]
+ignore = ["B008", "S101", "RUF001", "RUF002", "RUF003", "E501", "RUF012"]
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E402"]
+"scripts/**" = ["S"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+packages = ["backend"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+[[tool.mypy.overrides]]
+module = ["holidays.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers -m 'not external'"
+markers = [
+  "integration: needs a real PostgreSQL database (WANGER_TEST_DATABASE_URL)",
+  "external: calls real third-party providers over the internet (opt-in)",
+]
