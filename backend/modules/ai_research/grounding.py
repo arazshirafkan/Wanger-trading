@@ -11,6 +11,7 @@ SECTIONS = ("facts", "interpretation", "speculation")
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫٪", "01234567890123456789.%")
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?\d[\d,٬]*(?:\.\d+)?")
 _CITE = re.compile(r"\[(F\d+(?:\s*,\s*F\d+)*)\]")
+_PERCENT = re.compile(r"\s*(?:%|percent\b|per cent\b|درصد)", re.I)
 _BARE = re.compile(r"(?<![\w\[])F\d+(?!\w)")  # "F1 shows ..." is a citation too
 _PROMISES = re.compile(
     r"guarantee[ds]?\b|risk[- ]free|sure (?:profit|win)|certain to (?:rise|fall)|تضمین|سود قطعی|بدون ریسک",
@@ -32,21 +33,29 @@ def _collect(value: Any, out: set[Decimal]) -> None:
             out.add(abs(Decimal(raw.replace(",", "").replace("−", "-"))))
 
 
-def _unsupported(text: str, allowed: set[Decimal]) -> str | None:
-    """Return the first number that is not a (rounded or percent) form of an allowed value."""
+def _unsupported(text: str, facts: set[Decimal], asked: set[Decimal]) -> str | None:
+    """Return the first number that is not a rounded form of an allowed value.
+
+    Facts hold fractions. With a percent sign a number must be a fact times 100, without one the fact itself, so
+    "0.73%" for 0.7256 is refused.
+    """
     cleaned = _CITE.sub(" ", text).translate(_DIGITS)
-    for raw in _NUMBER.findall(cleaned):
+    for found in _NUMBER.finditer(cleaned):
+        raw = found.group()
         try:
             number = abs(Decimal(raw.replace(",", "").replace("٬", "").replace("−", "-")))
         except InvalidOperation:
-            return str(raw)
+            return raw
+        if number in asked:
+            continue
+        scale = 100 if _PERCENT.match(cleaned, found.end()) else 1
         quantum = Decimal(1).scaleb(int(number.as_tuple().exponent))
-        candidates = (v * f for v in allowed for f in (1, 100))
         if not any(
             number in (c.quantize(quantum, ROUND_HALF_UP), c.quantize(quantum, ROUND_HALF_EVEN))
-            for c in candidates
+            and abs(number - c) <= c / 20  # "1" is no fair rounding of 0.73
+            for c in (v * scale for v in facts)
         ):
-            return str(raw)
+            return raw
     return None
 
 
@@ -81,14 +90,14 @@ def parse_and_check(
             if section == "facts" and not cites:
                 return None, "uncited_fact"
             # A right number beside the wrong fact is still a wrong statement.
-            if (bad := _unsupported(text, asked.union(*(numbers[c] for c in cites)))) is not None:
+            if (bad := _unsupported(text, set().union(*(numbers[c] for c in cites)), asked)) is not None:
                 return None, f"unsupported_number:{bad}"
             if _PROMISES.search(text):
                 return None, "promise"
             out.append(
                 {
                     "category": section,
-                    "text": _CITE.sub("", text).strip(),
+                    "text": re.sub(r"\s*" + _CITE.pattern, "", text).strip(),
                     "cites": list(dict.fromkeys(cites)),
                 }
             )

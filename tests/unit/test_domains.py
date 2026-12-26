@@ -1,5 +1,6 @@
 """Decision checks, regimes, learning, calendars, configuration and other pure logic."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal as D
 
@@ -308,3 +309,47 @@ def test_time_codes_match_rfc_6238(seconds, expected):
     from backend.modules.identity.twofactor import code_at
 
     assert code_at(b"12345678901234567890", seconds // 30, 8) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "ok"),
+    [
+        ("Volatility is 72.56% a year [F1].", True),
+        ("Volatility is 73 percent [F1].", True),
+        ("نوسان سالانه ۷۲٫۶ درصد است [F1].", True),
+        ("Volatility is 0.7256 [F1].", True),
+        ("Volatility is 0.73% [F1].", False),
+        ("Volatility is 72.56 [F1].", False),
+        ("Volatility is 1 [F1].", False),
+        ("The price is 72.56% [F2].", False),
+        ("The price is 50,012.5 [F2] and volatility 72.6% [F1].", True),
+        ("Over 90 days the price was 50012 [F2].", True),
+        ("Volatility is 72.56%.", False),
+    ],
+)
+def test_model_numbers_must_match_the_cited_fact_and_its_unit(text, ok):
+    from backend.modules.ai_research.grounding import parse_and_check
+
+    facts = [{"key": "F1", "params": {"annualised": 0.7256}}, {"key": "F2", "params": {"last": "50012.5"}}]
+    statements, reason = parse_and_check(json.dumps({"interpretation": [text]}), facts, "What about 90 days?")
+    assert bool(statements) is ok, reason
+
+
+def test_facts_are_worded_with_their_unit():
+    from backend.modules.ai_research.wording import sentence
+
+    def say(code, **params):
+        return sentence({"code": code, "params": params})
+
+    assert (
+        say("volatility", symbol="X", annualised=0.7256, bars=60)
+        == "Yearly volatility of X is 72.56%, measured on 60 bars"
+    )
+    assert (
+        say("metric", metric="win_rate", value=0.5, n=4)
+        == "Win rate (share of winning trades): 50%, from 4 trades"
+    )
+    assert "8 USD" in say("metric", metric="expectancy", value="8", n=6, currency="USD")
+    assert "0.00001234" in say("quote", symbol="X", last="0.00001234", currency="USD", freshness="live")
+    assert "unknown" in say("exposure", name="A", gross="1", net="1", currency="USD", leverage=None)
+    assert say("new_code", some_value=3) == "new code: some value 3"

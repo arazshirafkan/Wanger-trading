@@ -1,9 +1,19 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { errors, expect, test as base, type Page } from '@playwright/test'
 
 /** Fails a test when the page logs an error, throws, or breaks the content security policy. */
 export const test = base.extend<{ clean: undefined }>({
   clean: [
-    async ({ page }, use) => {
+    async ({ page, browserName }, use) => {
+      if (browserName === 'firefox') {
+        // Firefox's test driver now and then never reports "load", although the trace shows every response
+        // arrived within milliseconds. Only that navigation is repeated, once; a test itself never is.
+        const goto = page.goto.bind(page)
+        page.goto = (url, options) =>
+          goto(url, { timeout: 20_000, ...options }).catch((e: unknown) => {
+            if (e instanceof errors.TimeoutError) return goto(url, options)
+            throw e
+          })
+      }
       const problems: string[] = []
       page.on('pageerror', (e) => problems.push(String(e)))
       page.on('console', (m) => {
