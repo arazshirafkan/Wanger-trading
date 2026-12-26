@@ -624,8 +624,17 @@ def interpret(sheet: FactSheet) -> list[dict[str, Any]]:
             say("concentrated", f, symbol=p["symbol"], share=p["share"])
         elif f.code == "exposure" and p["leverage"] is not None and p["leverage"] > 2:
             say("leverage_high", f, leverage=p["leverage"])
-        elif f.code == "risk_today" and p["state"] in ("warning", "breached"):
-            say("daily_loss_" + p["state"], f, used=p["daily_loss_used"])
+        elif f.code == "risk_today":
+            # The state covers both periods, so each is compared with its own limit.
+            limits = next((x for x in sheet.facts if x.code == "risk_limits"), None)
+            for period in ("daily", "weekly") if limits else ():
+                used, limit = (
+                    p[f"{period}_loss_used"],
+                    limits.params[f"{period}_loss_limit"] if limits else None,
+                )
+                share = float(used) / float(limit) if used is not None and limit else 0.0
+                if limits and share >= 0.7:
+                    say(f"{period}_loss_{'breached' if share >= 1 else 'warning'}", f, limits, used=used)
         elif f.code == "regime" and p["aspect"] == "trend":
             say("regime_trend", f, label=p["label"], confidence=p["confidence"])
         elif f.code == "regime" and p["label"] == "high_volatility":

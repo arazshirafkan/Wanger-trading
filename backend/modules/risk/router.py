@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from backend.adapters.base import TIMEFRAMES
 from backend.api.deps import CurrentUser, Db
-from backend.core.errors import NotFoundError, UnavailableError
+from backend.core.errors import ConflictError, UnavailableError
 from backend.core.money import floor_to_step, jsonable
 from backend.core.platform_models import audit
 from backend.core.schemas import Currency, Dec, DecIn, In, NonNegDec, Ok, Out, PosDec
@@ -362,7 +362,7 @@ class StressIn(In):
 def stress(body: StressIn, user: CurrentUser, db: Db) -> dict[str, Any]:
     name, currency, holdings, equity, complete = _holdings(db, user.id, body.scope, body.scope_id)
     if not holdings:
-        raise NotFoundError("open position")
+        raise ConflictError("nothing_held", "there is no open position to test")
     total, rows = domain.stress(holdings, dict(body.shocks))
     result = {
         "name": name, "currency": currency, "equity": equity, "complete": complete, "total_pnl": total,

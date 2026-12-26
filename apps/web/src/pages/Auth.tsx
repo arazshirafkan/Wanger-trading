@@ -12,7 +12,7 @@ export function Auth() {
   const { t, code, locale } = useT()
   const { timezone } = usePrefs()
   const providers = useApi<S['ProvidersOut']>('/auth/providers')
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(location.pathname === '/register' ? 'register' : 'login')
   const [form, setForm] = useState({ email: '', password: '', display_name: '', code: '' })
   const failure = new URLSearchParams(location.search).get('error')
   const enter = useSave<S['SessionOut']>([], switchSession)
@@ -62,14 +62,14 @@ export function EmailLink() {
       {send.isSuccess ? (
         <>
           <Notice tone="good" role="status">{t(reset ? 'auth.reset_done' : 'auth.verify_done')}</Notice>
-          <Link className="text-sm underline underline-offset-4" to="/">{t(reset ? 'auth.login' : 'auth.to_app')}</Link>
+          <Link className="text-sm underline underline-offset-4" to="/login">{t(reset ? 'auth.login' : 'auth.to_app')}</Link>
         </>
       ) : (
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); send.mutate(reset ? { path: '/auth/password/reset', body: { token, new_password: password } } : { path: '/auth/email/verify', body: { token } }) }}>
           {reset && <Field label={t('settings.new')} hint={t('auth.password_hint')}><Input required minLength={10} type="password" dir="ltr" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>}
           {token.length < 20 ? <Notice tone="bad" role="alert">{t('error.link_invalid')}</Notice> : <ErrorNote error={send.error} />}
           <Button type="submit" disabled={token.length < 20} busy={send.isPending}>{t(reset ? 'auth.reset_button' : 'auth.verify_button')}</Button>
-          <Link className="text-sm underline underline-offset-4" to="/">{t('auth.back')}</Link>
+          <Link className="text-sm underline underline-offset-4" to="/login">{t('auth.back')}</Link>
         </form>
       )}
     </Frame>
@@ -82,7 +82,7 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <section className="flex flex-col justify-between gap-10 bg-[#0f2b2b] p-6 text-[#e7f0ee] lg:p-12" data-theme="dark">
-        <Logo />
+        <Link to="/"><Logo /></Link>
         <div className="max-w-xl">
           <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{t('auth.headline')}</h1>
           <p className="mt-4 max-w-[52ch] text-[#b5c9c6]">{t('auth.pitch')}</p>

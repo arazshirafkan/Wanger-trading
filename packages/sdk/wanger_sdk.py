@@ -17,6 +17,7 @@ at the NEXT bar's open, so a strategy can never trade on a price it has not yet 
 
 This module is standard-library free on purpose: it is loaded inside the sandbox.
 """
+
 import itertools
 
 

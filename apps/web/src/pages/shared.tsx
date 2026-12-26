@@ -76,7 +76,7 @@ export function useCheckText() {
       ...p,
       problems: ((p.problems as string[]) ?? []).map((x) => code('check', x)).join('، '),
       risk: pct(p.risk), lost: pct(p.lost), with_trade: pct(p.with_trade), gap: pct(p.gap), share: pct(p.share),
-      limit: ['risk_within_limit', 'daily_loss_limit', 'entry_near_market', 'costs_vs_target'].includes(c.code) ? pct(p.limit) : formatNumber(p.limit as string, { maximumFractionDigits: 2 }),
+      limit: ['risk_within_limit', 'daily_loss_limit', 'weekly_loss_limit', 'entry_near_market', 'costs_vs_target'].includes(c.code) ? pct(p.limit) : formatNumber(p.limit as string, { maximumFractionDigits: 2 }),
       ratio: formatNumber(p.ratio as string, { maximumFractionDigits: 2 }), leverage: formatNumber(p.leverage as string, { maximumFractionDigits: 2 }), market_price: formatPrice(p.market_price as string),
       violated: ((p.violated as { name: string }[]) ?? []).map((r) => r.name).join('، '),
     }

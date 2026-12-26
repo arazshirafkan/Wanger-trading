@@ -21,7 +21,7 @@ export interface Performance {
 }
 export interface RiskStatus {
   configured: boolean; state: 'ok' | 'warning' | 'breached' | 'unknown'; currency: string; equity: string; realised_today: string | null
-  daily_loss_used: string | null; daily_loss_limit: string; open_positions: number; open_positions_limit: number; trades_today: number
+  daily_loss_used: string | null; daily_loss_limit: string; realised_week: string | null; weekly_loss_used: string | null; weekly_loss_limit: string; open_positions: number; open_positions_limit: number; trades_today: number
 }
 export interface Slice { key: string; value: string; share: string }
 export interface Exposure {
@@ -77,4 +77,34 @@ export interface Overview {
 export interface SystemStatus {
   version: string; worker: string; redis: string; queue: { queued: number; running: number; failed: number; oldest_wait_seconds: number }; sources: S['SourceOut'][]
   ingestions: { at: string; source: string; timeframe: string; status: string; rows: number | null; rejected: number | null }[]
+}
+
+export interface Provenance { source: string; timeframe: string; freshness: string; price_kind: string; fetched_at: string | null; first_bar: string | null; last_bar: string | null; missing_bars: number; expected_bars: number; error: string | null; fallback: boolean }
+export interface LevelRow { price: number; low: number; high: number; touches: number; distance: number; last_touch: string | null }
+export interface EvidenceRow { code: string; group: string; tone: 'bullish' | 'bearish' | 'neutral'; points: number; weight: number; params: Record<string, string | number> }
+export interface ScenarioRow { code: 'bullish' | 'bearish' | 'neutral'; trigger?: number | null; next_levels?: number[]; invalidation?: number | null; supported_by?: string[]; opposed_by?: string[]; range_low?: number | null; range_high?: number | null }
+export interface Analysis {
+  status: 'ok' | 'insufficient_data'; symbol: string; currency: string; computed_at: string; required_bars: number; data: Provenance; bars: number; model_version: string
+  readings: Record<string, number | null>; structure: { label: string }; supports: LevelRow[]; resistances: LevelRow[]
+  breakout: { label: string; range_high: number; range_low: number; beyond_atr: number | null; window: number }; reversal: { label: string }
+  volatility: { atr: number; atr_fraction: number; percentile: number | null; label: string }
+  statistics: Record<'bars' | 'mean_return' | 'mean_low' | 'mean_high' | 'volatility' | 'annualised_volatility' | 'skew' | 'excess_kurtosis' | 'autocorrelation' | 'worst' | 'best', number> & { autocorrelation_significant: boolean }
+  evidence: EvidenceRow[]; score: { value: number; label: string; threshold: number; conditions: number; bullish: number; bearish: number; neutral: number }
+  scenarios: ScenarioRow[]; risks: { code: string; params: Record<string, number> }[]; limitations: string[]
+  relative_strength: { excess_20: number; excess_60: number; correlation: number | null; beta: number | null; bars: number; benchmark: string } | null
+  timeframes: { timeframe: string; score: { value: number; label: string } | null; structure?: string; rsi?: number | null; reason: string | null }[]; confirmation: string
+}
+export interface Quality {
+  source: string; calendar: string; exchange_timezone: string; stored_timezone: string; currency: string; price_kind: string; bars: number; first: string | null; last: string | null
+  gaps_checked: boolean; expected: number | null; missing: number | null; gaps: { start: string; end: string; bars: number }[]; fetched_at: string | null; fetches: number; failed_fetches: number
+  rejected_rows: number; duplicate_rows: number; last_error: string | null; corporate_actions: string; checked_at: string
+}
+export interface MacroRow { series: string; unit: 'percent' | 'index' | 'points'; change_kind: 'difference' | 'yearly_percent' | 'percent'; monthly: boolean; source: string; error: string | null; url: string; value: number | null; day: string | null; change: number | null; compared_with: string | null; fetched_at: string | null; stale: boolean; history: [string, number][] }
+export type Row = S['RowOut']
+export type Watchlist = S['WatchlistOut']
+export interface Tail { confidence: number; horizon_days: number; tail_observations: number; historical_var: number | null; historical_cvar: number | null; parametric_var: number; parametric_cvar: number; historical_var_amount: string | null; historical_cvar_amount: string | null; parametric_var_amount: string; parametric_cvar_amount: string }
+export interface RiskAnalytics {
+  status: string; equity: string | null; currency: string; window: { from: string; to: string } | null; observations: number; annual_volatility: number; daily_volatility: number; max_drawdown: number
+  average_correlation: number | null; diversification_ratio: number | null; tail: Tail[]; holdings: { symbol: string; weight: number; value: string; risk_share: number; annual_volatility: number }[]
+  benchmark: { symbol: string; beta: number | null; correlation: number | null; [k: string]: unknown } | null; foreign_currencies: string[]; limitations: string[]; worst_day: number; best_day: number; missing: string[]
 }

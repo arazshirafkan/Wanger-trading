@@ -41,3 +41,14 @@ const DIGITS = '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'
 export function normaliseNumber(text: string): string {
   return text.replace(/[۰-۹٠-٩]/g, (d) => String(DIGITS.indexOf(d) % 10)).replace('٫', '.').replace(/[,٬\s]/g, '')
 }
+
+/** Label below a chart. A daily bar belongs to its UTC day, whatever the reader's timezone is. */
+export function formatTick(seconds: number, kind: number, daily: boolean, o: { locale: Locale; calendar: Calendar; timezone: string }): string {
+  const tag = `${o.locale === 'fa' ? 'fa-IR' : 'en-GB'}-u-ca-${o.calendar === 'persian' ? 'persian' : 'gregory'}-nu-latn`
+  const at = new Date(seconds * 1000)
+  const parts: Intl.DateTimeFormatOptions = kind >= 3 ? { hour: '2-digit', minute: '2-digit' }
+    // The chart picks its ticks at Gregorian turns, so a Persian label always names the day.
+    : o.calendar === 'persian' ? { day: 'numeric', month: 'short' }
+    : kind === 0 ? { year: 'numeric' } : kind === 1 ? { month: 'short' } : { day: 'numeric', month: 'short' }
+  return new Intl.DateTimeFormat(tag, { ...parts, timeZone: daily ? 'UTC' : o.timezone }).format(at)
+}

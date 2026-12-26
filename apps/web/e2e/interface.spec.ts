@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { api, expect, instrument, register, test } from './helpers'
 
-const PAGES = ['/', '/market', '/decisions', '/decisions/new', '/risk', '/paper', '/portfolio', '/strategies', '/strategies/new', '/journal', '/journal/import', '/performance', '/replay', '/learning', '/learning/overfitting', '/research', '/reports', '/settings']
+const PAGES = ['/', '/markets', '/market', '/charts', '/scanner', '/watchlists', '/alerts', '/decisions', '/decisions/new', '/risk', '/paper', '/portfolio', '/strategies', '/strategies/new', '/journal', '/journal/import', '/performance', '/replay', '/learning', '/learning/overfitting', '/research', '/reports', '/settings']
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith('visitors')) return
   await register(page)
   const btc = await instrument(page, 'BTC-USD')
   await api(page, 'POST', '/risk/profiles', { name: 'Main', account_equity: '10000' })
@@ -67,4 +68,37 @@ test('an outage of the price source is said, not hidden', async ({ page }) => {
   await page.route('**/api/v1/market/*/quote', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'market_data_unavailable', message: 'x', field: null, params: { symbol: 'BTC-USD' }, request_id: 'r1' } }) }))
   await page.goto('/market')
   await expect(page.getByRole('alert')).toContainText('The price source for BTC-USD is not answering', { timeout: 30_000 })
+})
+
+test('visitors meet a public page in both languages', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Decide the loss before the trade.')
+  const demo = page.getByRole('region', { name: 'How large may this position be?' })
+  await expect(demo.getByRole('status')).toContainText('25')
+  await demo.getByLabel('Stop price').fill('98')
+  await expect(demo.getByRole('status')).toContainText('50')
+  await demo.getByLabel('Stop price').fill('100')
+  await expect(demo.getByRole('status')).toContainText('Enter positive numbers')
+  for (const dir of ['ltr', 'rtl']) {
+    await expect(page.locator('html')).toHaveAttribute('dir', dir)
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect.soft(violations.map((v) => `${dir} ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([])
+    if (dir === 'ltr') await page.getByRole('button', { name: 'فارسی' }).click()
+  }
+  await page.setViewportSize({ width: 360, height: 740 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.getByRole('link', { name: 'ورود' }).click()
+  await expect(page.getByLabel('ایمیل')).toBeVisible()
+})
+
+test('the keyboard jumps to a page or an instrument', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.keyboard.press('Control+k')
+  const box = page.getByRole('combobox', { name: 'Go to a page or instrument' })
+  await expect(box).toBeFocused()
+  await box.fill('eth-usd')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/market\?i=/)
+  await expect(page.getByText('Ether / US dollar', { exact: true })).toBeVisible()
 })

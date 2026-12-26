@@ -1,18 +1,20 @@
+import { BellPlus, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useApi, useSave, type S } from '@/api/client'
-import type { Instrument, Regime } from '@/api/types'
-import { PriceChart } from '@/charts/PriceChart'
+import type { Instrument, Regime, Watchlist } from '@/api/types'
+import { AssetChart, DEFAULT_PANE, type PaneConfig, type Zone } from '@/charts/AssetChart'
+import { useTick } from '@/api/live'
 import { useT } from '@/i18n'
 import { formatNumber, formatPercent, formatPrice, useDate } from '@/i18n/format'
-import { Badge, Button, Card, ConfirmButton, Dialog, ErrorNote, Field, Input, LinkButton, Load, N, Num, Page, Scale, Select, Stat, Stats, toast } from '@/ui'
-import { asOptions, CURRENCIES, Freshness, InstrumentSelect, TIMEFRAMES, useInstruments } from './shared'
+import { Badge, Button, Card, ConfirmButton, Dialog, ErrorNote, Field, IconButton, Input, LinkButton, Load, N, Notice, Num, Page, Scale, Select, Stat, Stats, Tabs, toast } from '@/ui'
+import { AnalysisPanel, QualityPanel, useAnalysis, useBenchmark } from './Analysis'
+import { asOptions, CURRENCIES, Freshness, InstrumentSelect, useInstruments } from './shared'
 
 function RegimePanel({ instrument, timeframe }: { instrument: Instrument; timeframe: string }) {
   const { t, code } = useT()
   const date = useDate()
-  const { list } = useInstruments()
-  const benchmark = list.find((i) => i.asset_class === instrument.asset_class && i.id !== instrument.id && i.source_id === instrument.source_id && ['BTC-USD', 'ETH-USD', 'EURUSD', 'SP500', 'SPY'].includes(i.symbol))
+  const benchmark = useBenchmark(instrument)
   const q = useApi<Regime>(`/regime/${instrument.id}?timeframe=${timeframe}${benchmark ? `&benchmark_id=${benchmark.id}` : ''}`)
   return (
     <Card title={t('regime.title')} note={t('regime.note')}>
@@ -76,22 +78,64 @@ function CustomInstrument({ open, onClose }: { open: boolean; onClose: () => voi
   )
 }
 
+/** Star for the favourites list, which exists as soon as something is in it. */
+export function Favourite({ id, symbol }: { id: string; symbol: string }) {
+  const { t } = useT()
+  const lists = useApi<Watchlist[]>('/watchlists')
+  const on = !!lists.data?.find((w) => w.is_favourites)?.items.some((i) => i.instrument_id === id)
+  const save = useSave(['/watchlists'])
+  return <IconButton label={t(on ? 'watch.unfavourite' : 'watch.favourite', { symbol })} aria-pressed={on} disabled={!lists.data || save.isPending} onClick={() => save.mutate({ method: on ? 'DELETE' : 'PUT', path: `/watchlists/favourites/${id}` })}><Star size={18} className={on ? 'fill-[var(--brass)] text-brass' : ''} /></IconButton>
+}
+
+function QuoteHeader({ instrument }: { instrument: Instrument }) {
+  const { t, code } = useT()
+  const date = useDate()
+  const quote = useApi<S['QuoteOut']>(`/market/${instrument.id}/quote`, { refetchInterval: 15_000 })
+  const tick = useTick(instrument.id)
+  return (
+    <Load q={quote}>
+      {(x) => {
+        // The stream only replaces a quote of the same venue, and only with a newer trade.
+        const live = tick && tick.source === x.source && tick.ts > new Date(x.provider_ts).toISOString() ? tick : null
+        return (
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="flex items-center gap-1 text-sm text-muted">{instrument.name} <Favourite id={instrument.id} symbol={instrument.symbol} /></p>
+              <p className="flex flex-wrap items-baseline gap-2"><span className="num text-4xl font-semibold tracking-tight">{formatPrice(live?.last ?? x.last)}</span><span className="text-sm text-muted">{instrument.quote_currency}</span> <Freshness value={live ? 'live' : x.freshness} />{x.market_open === false && <Badge>{t('market.closed')}</Badge>}</p>
+              <p className="text-xs text-muted">{code('fact_source', x.source)} · {date(live?.ts ?? x.provider_ts)}{x.error && ` · ${t('market.provider_error')}`}</p>
+            </div>
+            <div className="min-w-80 max-sm:min-w-0"><Stats>
+              <Stat label={t('market.bid')}><N>{formatPrice(live?.bid ?? x.bid)}</N></Stat>
+              <Stat label={t('market.ask')}><N>{formatPrice(live?.ask ?? x.ask)}</N></Stat>
+              <Stat label={t('market.volume')}><N>{formatNumber(x.volume_24h, { maximumFractionDigits: 0 })}</N></Stat>
+            </Stats></div>
+            {x.fallback && <Notice tone="warn">{t('workspace.fallback', { source: x.source })}</Notice>}
+          </div>
+        )
+      }}
+    </Load>
+  )
+}
+
+const TABS = ['analysis', 'regime', 'quality', 'contract'] as const
+type Tab = (typeof TABS)[number]
+
 export function Market() {
   const { t, code } = useT()
   const date = useDate()
   const [params, setParams] = useSearchParams()
   const { list, byId, q } = useInstruments()
   const [adding, setAdding] = useState(false)
-  const instrument = byId.get(params.get('i') ?? '') ?? list.find((i) => i.symbol === 'BTC-USD')
-  const timeframe = params.get('tf') ?? '1d'
+  const instrument = byId.get(params.get('i') ?? '') ?? list.find((i) => i.symbol === 'BTC-USD') ?? list[0]
+  const [pane, setPane] = useState<PaneConfig>(DEFAULT_PANE)
+  const config = useMemo(() => ({ ...pane, timeframe: params.get('tf') ?? pane.timeframe }), [pane, params])
+  const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'analysis'
   const set = (k: string, v: string) => setParams((p) => { p.set(k, v); return p }, { replace: true })
-  const id = instrument?.source_id ? instrument.id : null
-  const quote = useApi<S['QuoteOut']>(id && `/market/${id}/quote`, { refetchInterval: 15_000 })
-  const candles = useApi<S['CandlesOut']>(id && `/market/${id}/candles?timeframe=${timeframe}&limit=400`, { refetchInterval: 60_000 })
   const sources = useApi<S['SourceOut'][]>('/market/sources')
   const source = sources.data?.find((s) => s.id === instrument?.source_id)
   const remove = useSave(['/instruments'], () => setParams({}))
-  const bars = useMemo(() => candles.data?.candles ?? [], [candles.data])
+  const analysis = useAnalysis(instrument, config.timeframe)
+  const zones = useMemo<Zone[] | undefined>(() => (analysis.data?.status === 'ok' ? [...analysis.data.supports.slice(0, 3).map((l) => ({ price: l.price, kind: 'support' as const })), ...analysis.data.resistances.slice(0, 3).map((l) => ({ price: l.price, kind: 'resistance' as const }))] : undefined), [analysis.data])
   return (
     <Page title={t('nav.market')} intro={t('market.intro')} actions={<><Button variant="secondary" onClick={() => setAdding(true)}>{t('market.add')}</Button>{instrument && <LinkButton to={`/decisions/new?i=${instrument.id}`}>{t('decisions.new')}</LinkButton>}</>}>
       <Load q={q}>
@@ -99,49 +143,25 @@ export function Market() {
           <>
             <div className="flex flex-wrap items-end gap-3">
               <div className="w-full sm:w-80"><InstrumentSelect value={instrument.id} onChange={(v) => set('i', v)} /></div>
-              <div role="group" aria-label={t('common.timeframe')} className="flex rounded-md border border-line-strong bg-surface p-0.5">
-                {TIMEFRAMES.map((x) => <button key={x} type="button" aria-pressed={x === timeframe} onClick={() => set('tf', x)} className={`num min-h-9 rounded px-2.5 text-xs ${x === timeframe ? 'bg-primary text-inverse' : 'hover:bg-raised'}`}>{x}</button>)}
-              </div>
+              {instrument.source_id && <Link to={`/alerts?i=${instrument.id}`} className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm hover:bg-raised"><BellPlus size={16} aria-hidden /> {t('alerts.new')}</Link>}
+              {instrument.source_id && <Link to={`/research?w=market_research&i=${instrument.id}`} className="inline-flex min-h-10 items-center rounded-md px-3 text-sm hover:bg-raised">{t('research.about')}</Link>}
               {instrument.is_custom && <ConfirmButton label={t('common.delete')} title={t('market.delete_title')} body={t('market.delete_body', { symbol: instrument.symbol })} onConfirm={() => remove.mutate({ method: 'DELETE', path: `/instruments/${instrument.id}` })} />}
             </div>
             <ErrorNote error={remove.error} />
             <Card>
               {!instrument.source_id ? <p className="text-sm">{t('market.no_data', { symbol: instrument.symbol })}</p> : (
-                <div className="grid gap-4">
-                  <Load q={quote}>
-                    {(x) => (
-                      <div className="flex flex-wrap items-end justify-between gap-4">
-                        <div>
-                          <p className="text-sm text-muted">{instrument.name}</p>
-                          <p className="flex flex-wrap items-baseline gap-2"><span className="num text-3xl font-semibold">{formatPrice(x.last)}</span><span className="text-sm text-muted">{instrument.quote_currency}</span> <Freshness value={x.freshness} />{x.market_open === false && <Badge>{t('market.closed')}</Badge>}</p>
-                          <p className="text-xs text-muted">{x.source} · {date(x.provider_ts)}{x.error && ` · ${t('market.provider_error')}`}</p>
-                        </div>
-                        <div className="min-w-80 max-sm:min-w-0"><Stats>
-                          <Stat label={t('market.bid')}><N>{formatPrice(x.bid)}</N></Stat>
-                          <Stat label={t('market.ask')}><N>{formatPrice(x.ask)}</N></Stat>
-                          <Stat label={t('market.volume')}><N>{formatNumber(x.volume_24h, { maximumFractionDigits: 0 })}</N></Stat>
-                        </Stats></div>
-                      </div>
-                    )}
-                  </Load>
-                  <Load q={candles}>
-                    {(c) => (
-                      <>
-                        <PriceChart bars={bars} line={c.price_kind === 'reference'} label={t('market.chart', { symbol: instrument.symbol, timeframe })} />
-                        <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                          <Freshness value={c.freshness} />
-                          {c.price_kind === 'reference' && <span>{t('market.reference_note')}</span>}
-                          {c.missing_bars > 0 && <span>{t('market.gaps', { missing: c.missing_bars, expected: c.expected_bars })}</span>}
-                          {source && <a className="underline" href={source.terms_url} target="_blank" rel="noreferrer">{t('market.data_by', { name: source.attribution })}</a>}
-                        </p>
-                      </>
-                    )}
-                  </Load>
+                <div className="grid gap-5">
+                  <QuoteHeader key={instrument.id} instrument={instrument} />
+                  <AssetChart key={`c${instrument.id}`} instrument={instrument} config={config} zones={zones} onConfig={(c) => { setPane(c); if (c.timeframe !== config.timeframe) set('tf', c.timeframe) }} />
+                  {source && <p className="text-xs text-muted"><a className="underline" href={source.terms_url} target="_blank" rel="noreferrer">{t('market.data_by', { name: source.attribution })}</a></p>}
                 </div>
               )}
             </Card>
-            {instrument.source_id && <RegimePanel instrument={instrument} timeframe={timeframe} />}
-            <Card title={t('market.contract')}>
+            {instrument.source_id && <Tabs label={instrument.symbol} value={tab} onChange={(x) => set('tab', x)} tabs={TABS.map((x) => [x, code('asset_tab', x)] as const)} />}
+            {instrument.source_id && tab === 'analysis' && <AnalysisPanel q={analysis} />}
+            {instrument.source_id && tab === 'regime' && <RegimePanel instrument={instrument} timeframe={config.timeframe} />}
+            {instrument.source_id && tab === 'quality' && <QualityPanel instrument={instrument} timeframe={config.timeframe} />}
+            {(tab === 'contract' || !instrument.source_id) && <Card title={t('market.contract')}>
               <Stats>
                 <Stat label={t('common.type')}>{code('asset', instrument.asset_class)}</Stat>
                 <Stat label={t('market.exchange')}>{instrument.exchange_name}</Stat>
@@ -151,7 +171,7 @@ export function Market() {
                 <Stat label={t('market.min_notional')}><N>{formatNumber(instrument.min_notional)}</N></Stat>
               </Stats>
               <p className="mt-3 text-xs text-muted">{instrument.spec_verified_at ? t('market.spec_verified', { at: date(instrument.spec_verified_at, false) }) : t('market.spec_static')}</p>
-            </Card>
+            </Card>}
           </>
         )}
       </Load>

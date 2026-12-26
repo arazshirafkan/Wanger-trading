@@ -34,8 +34,7 @@ let n = 0
 export const newEmail = () => `e2e-${Date.now()}-${process.pid}-${n++}@example.com`
 
 export async function register(page: Page, email = newEmail()) {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'New here? Create an account' }).click()
+  await page.goto('/register')
   await page.getByLabel('Your name').fill('E2E Trader')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(PASSWORD)

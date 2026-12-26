@@ -9,6 +9,13 @@ import { ErrorNote, Toasts } from './ui'
 const page = <K extends string>(load: () => Promise<Record<NoInfer<K>, React.ComponentType>>, name: K) => lazy(async () => ({ default: (await load())[name] }))
 const Auth = page(() => import('./pages/Auth'), 'Auth')
 const EmailLink = page(() => import('./pages/Auth'), 'EmailLink')
+const Landing = page(() => import('./pages/Landing'), 'Landing')
+const Markets = page(() => import('./pages/Markets'), 'Markets')
+const Charts = page(() => import('./pages/Charts'), 'Charts')
+const Scanner = page(() => import('./pages/Scanner'), 'Scanner')
+const Watchlists = page(() => import('./pages/Watchlists'), 'Watchlists')
+const Alerts = page(() => import('./pages/Alerts'), 'Alerts')
+const CompareBacktests = page(() => import('./pages/Backtest'), 'CompareBacktests')
 const Overview = page(() => import('./pages/Overview'), 'Overview')
 const Market = page(() => import('./pages/Market'), 'Market')
 const Decisions = page(() => import('./pages/Decisions'), 'Decisions')
@@ -88,6 +95,11 @@ export function App() {
             <Route element={<Shell />}>
               <Route index element={<Overview />} />
               <Route path="market" element={<Market />} />
+              <Route path="markets" element={<Markets />} />
+              <Route path="charts" element={<Charts />} />
+              <Route path="scanner" element={<Scanner />} />
+              <Route path="watchlists" element={<Watchlists />} />
+              <Route path="alerts" element={<Alerts />} />
               <Route path="decisions" element={<Decisions />} />
               <Route path="decisions/:id" element={<DecisionPage />} />
               <Route path="risk" element={<Risk />} />
@@ -97,6 +109,7 @@ export function App() {
               <Route path="performance" element={<Performance />} />
               <Route path="strategies" element={<Strategies />} />
               <Route path="strategies/:id" element={<StrategyPage />} />
+              <Route path="backtests/compare" element={<CompareBacktests />} />
               <Route path="backtests/:id" element={<BacktestPage />} />
               <Route path="paper" element={<Paper />} />
               <Route path="portfolio" element={<PortfolioPage />} />
@@ -109,10 +122,15 @@ export function App() {
               <Route path="reports/:id" element={<ReportPage />} />
               <Route path="settings" element={<Settings />} />
               <Route path="login" element={<Navigate to="/" replace />} />
+              <Route path="register" element={<Navigate to="/" replace />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           ) : (
-            <Route path="*" element={<Auth />} />
+            <>
+              <Route index element={<Landing />} />
+              {/* Any other address asks for a sign-in and then shows the page that was wanted. */}
+              <Route path="*" element={<Auth />} />
+            </>
           )}
         </Routes>
       </Suspense>

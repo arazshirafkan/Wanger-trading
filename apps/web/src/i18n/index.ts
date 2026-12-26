@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import en from './en'
-import fa from './fa'
+import type en from './en'
 
 export type Locale = 'en' | 'fa'
 export type Calendar = 'gregorian' | 'persian'
@@ -16,7 +15,11 @@ function flatten(tree: object, prefix = '', out: Record<string, string> = {}): R
   }
   return out
 }
-export const messages: Record<Locale, Record<string, string>> = { en: flatten(en), fa: flatten(fa) }
+export const messages: Partial<Record<Locale, Record<string, string>>> = {}
+/** Only the language in use is downloaded. Call this once before the first render. */
+export async function loadLocale(locale: Locale) {
+  messages[locale] ??= flatten((await (locale === 'fa' ? import('./fa') : import('./en'))).default)
+}
 
 interface Prefs {
   locale: Locale
@@ -32,14 +35,19 @@ export const usePrefs = create<Prefs>()(
       calendar: globalThis.navigator?.language?.startsWith('fa') ? 'persian' : 'gregorian',
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       theme: 'system',
-      set: (p) => set(p),
+      // A new language is shown once its texts are here.
+      set: (p) => { if (p.locale && !messages[p.locale]) void loadLocale(p.locale).then(() => set(p)); else set(p) },
     }),
     { name: 'wanger-prefs' },
   ),
 )
 
 export function translate(locale: Locale, key: string, params?: Params): string | undefined {
-  return messages[locale][key]?.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? '—'))
+  return messages[locale]?.[key]?.replace(/\{(\w+)\}/g, (_, k: string) => {
+    const value = String(params?.[k] ?? '—')
+    // Inside right-to-left text a sign would jump to the other side of its number.
+    return locale === 'fa' && /^[+\-−]\d/.test(value) ? `\u2066${value}\u2069` : value
+  })
 }
 
 /** Typed translation, plus `code` for server codes that may be newer than this client. */

@@ -8,17 +8,20 @@ import { Direction, MetricValue, StatusBadge, TextLink } from './shared'
 
 export function RiskToday({ s }: { s: RiskStatus }) {
   const { t } = useT()
-  const used = Number(s.daily_loss_used ?? 0)
-  const limit = Number(s.daily_loss_limit)
+  const periods = [['risk.daily_loss', 'risk.daily_loss_label', s.daily_loss_used, s.daily_loss_limit], ['risk.weekly_loss', 'risk.weekly_loss_label', s.weekly_loss_used, s.weekly_loss_limit]] as const
+  const breached = periods.find(([, , used, limit]) => used !== null && Number(used) >= Number(limit))?.[0]
   return (
     <div className="grid gap-3">
-      {(s.state === 'warning' || s.state === 'breached') && <Notice tone={s.state === 'breached' ? 'bad' : 'warn'} role="alert">{t(s.state === 'breached' ? 'risk.breached' : 'risk.near_limit')}</Notice>}
-      <div>
-        <div className="mb-1 flex justify-between text-sm"><span>{t('risk.daily_loss')}</span><N>{s.daily_loss_used === null ? '—' : `${formatPercent(used)} / ${formatPercent(limit)}`}</N></div>
-        <Scale value={used} limit={limit} tone={used >= limit ? 'down' : 'brass'} label={t('risk.daily_loss_label', { used: formatPercent(used), limit: formatPercent(limit) })} />
-      </div>
+      {(s.state === 'warning' || s.state === 'breached') && <Notice tone={s.state === 'breached' ? 'bad' : 'warn'} role="alert">{t(breached === 'risk.weekly_loss' ? 'risk.week_breached' : breached ? 'risk.breached' : 'risk.near_limit')}</Notice>}
+      {periods.map(([label, spoken, used, limit]) => (
+        <div key={label}>
+          <div className="mb-1 flex justify-between text-sm"><span>{t(label)}</span><N>{used === null ? '—' : `${formatPercent(used)} / ${formatPercent(limit)}`}</N></div>
+          <Scale value={Number(used ?? 0)} limit={Number(limit)} tone={Number(used ?? 0) >= Number(limit) ? 'down' : 'brass'} label={t(spoken, { used: formatPercent(used), limit: formatPercent(limit) })} />
+        </div>
+      ))}
       <Stats>
         <Stat label={t('risk.realised_today')}><Pnl value={s.realised_today} currency={s.currency} /></Stat>
+        <Stat label={t('risk.realised_week')}><Pnl value={s.realised_week} currency={s.currency} /></Stat>
         <Stat label={t('risk.open_positions')}><N>{s.open_positions} / {s.open_positions_limit}</N></Stat>
         <Stat label={t('risk.trades_today')}><N>{s.trades_today}</N></Stat>
       </Stats>

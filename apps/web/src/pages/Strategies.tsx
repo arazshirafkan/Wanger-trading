@@ -8,7 +8,7 @@ import { formatNumber, formatPercent, useDate } from '@/i18n/format'
 import { Area, Badge, Button, Card, Check, ConfirmButton, Empty, ErrorNote, Field, IconButton, Input, LinkButton, Load, N, Num, Page, Select, Table, Tabs, toast } from '@/ui'
 import { InstrumentSelect, StatusBadge, TextLink, TimeframeSelect } from './shared'
 
-type Operand = { kind: 'indicator'; name: string; period: string } | { kind: 'price'; field: string } | { kind: 'const'; value: string }
+type Operand = { kind: 'indicator'; name: string; period: string; higher?: string; ago?: string } | { kind: 'price'; field: string; higher?: string } | { kind: 'const'; value: string }
 interface Cond { left: Operand; op: string; right: Operand }
 interface Group { match: 'all' | 'any'; conditions: Cond[] }
 const GROUPS = ['entry_long', 'exit_long', 'entry_short', 'exit_short'] as const
@@ -17,6 +17,8 @@ interface Param { name: string; default: string; min: string; max: string; step:
 interface Draft { kind: 'rules' | 'python'; rules: Rules; code: string; params: Param[]; changelog: string }
 
 const ind = (name: string, period: string): Operand => ({ kind: 'indicator', name, period })
+const price = (field: string): Operand => ({ kind: 'price', field })
+const above = (a: Operand, b: Operand): Cond => ({ left: a, op: '>', right: b })
 const TEMPLATES: Record<string, { rules: Rules; params: Param[] }> = {
   trend: {
     rules: { entry_long: { match: 'all', conditions: [{ left: ind('sma', '$fast'), op: 'crosses_above', right: ind('sma', '$slow') }] }, exit_long: { match: 'all', conditions: [{ left: ind('sma', '$fast'), op: 'crosses_below', right: ind('sma', '$slow') }] } },
@@ -25,6 +27,18 @@ const TEMPLATES: Record<string, { rules: Rules; params: Param[] }> = {
   reversion: {
     rules: { entry_long: { match: 'all', conditions: [{ left: ind('rsi', '$length'), op: '<', right: { kind: 'const', value: '30' } }] }, exit_long: { match: 'all', conditions: [{ left: ind('rsi', '$length'), op: '>', right: { kind: 'const', value: '55' } }] } },
     params: [{ name: 'length', default: '14', min: '7', max: '21', step: '2' }],
+  },
+  breakout: {
+    // A close cannot exceed the high of its own bar, so the window ends one bar earlier.
+    rules: { entry_long: { match: 'all', conditions: [above(price('close'), { ...ind('highest', '$lookback'), ago: '1' } as Operand)] }, exit_long: { match: 'all', conditions: [{ left: price('close'), op: '<', right: { ...ind('lowest', '$exit'), ago: '1' } as Operand }] } },
+    params: [{ name: 'lookback', default: '40', min: '20', max: '60', step: '10' }, { name: 'exit', default: '15', min: '10', max: '30', step: '5' }],
+  },
+  confirmed: {
+    rules: {
+      entry_long: { match: 'all', conditions: [above(ind('ema', '$fast'), ind('ema', '$slow')), above({ kind: 'price', field: 'close', higher: '5' }, { kind: 'indicator', name: 'sma', period: '20', higher: '5' })] },
+      exit_long: { match: 'any', conditions: [{ left: ind('ema', '$fast'), op: '<', right: ind('ema', '$slow') }] },
+    },
+    params: [{ name: 'fast', default: '12', min: '8', max: '20', step: '4' }, { name: 'slow', default: '26', min: '22', max: '50', step: '4' }],
   },
 }
 const CODE = `from wanger_sdk import Strategy
@@ -58,20 +72,22 @@ function fromVersion(v: S['VersionOut']): Draft {
   return { kind: v.kind as 'rules' | 'python', rules, params, code: v.code ?? CODE, changelog: '' }
 }
 function toBody(d: Draft) {
-  const side = (o: Operand) => (o.kind === 'indicator' ? { ...o, period: o.period.startsWith('$') ? o.period : Number(o.period) } : o.kind === 'const' ? { ...o, value: Number(o.value) } : { kind: o.kind, field: o.field })
+  const side = (o: Operand) => (o.kind === 'indicator' ? { ...o, period: o.period.startsWith('$') ? o.period : Number(o.period), higher: Number(o.higher ?? 1), ago: Number(o.ago ?? 0) } : o.kind === 'const' ? { ...o, value: Number(o.value) } : { kind: o.kind, field: o.field, higher: Number(o.higher ?? 1) })
   const parameters = d.params.map((p) => ({ name: p.name, default: Number(p.default), min: Number(p.min), max: Number(p.max), step: Number(p.step), integer: [p.default, p.min, p.max, p.step].every((x) => Number.isInteger(Number(x))) }))
   return { kind: d.kind, changelog: d.changelog, parameters, ...(d.kind === 'python' ? { code: d.code } : { definition: Object.fromEntries(GROUPS.flatMap((g) => (d.rules[g]?.conditions.length ? [[g, { match: d.rules[g].match, conditions: d.rules[g].conditions.map((c) => ({ left: side(c.left), op: c.op, right: side(c.right) })) }]] : []))) }) }
 }
 
 function OperandInput({ value, params, onChange, label }: { value: Operand; params: Param[]; onChange: (o: Operand) => void; label: string }) {
   const { t, code } = useT()
-  const id = value.kind === 'indicator' ? value.name : value.kind === 'price' ? `price:${value.field}` : 'const'
-  const choices = [...['open', 'high', 'low', 'close', 'volume'].map((f) => [`price:${f}`, code('chart', f)] as const), ...['sma', 'ema', 'rsi', 'atr', 'roc', 'highest', 'lowest'].map((i) => [i, code('indicator', i)] as const), ['const', t('strategy.number')] as const]
-  const pick = (v: string) => onChange(v === 'const' ? { kind: 'const', value: '0' } : v.startsWith('price:') ? { kind: 'price', field: v.slice(6) } : { kind: 'indicator', name: v, period: value.kind === 'indicator' ? value.period : '14' })
+  const extreme = (n: string) => n === 'highest' || n === 'lowest'
+  const id = value.kind === 'indicator' ? (extreme(value.name) && Number(value.ago ?? 0) === 0 ? `${value.name}:now` : value.name) : value.kind === 'price' ? `price:${value.field}` : 'const'
+  const choices = [...['open', 'high', 'low', 'close', 'volume'].map((f) => [`price:${f}`, code('chart', f)] as const), ...['sma', 'ema', 'rsi', 'atr', 'roc', 'highest', 'lowest', 'highest:now', 'lowest:now'].map((i) => [i, code('indicator', i.replace(':', '_'))] as const), ['const', t('strategy.number')] as const]
+  const pick = (v: string) => onChange(v === 'const' ? { kind: 'const', value: '0' } : v.startsWith('price:') ? { kind: 'price', field: v.slice(6), higher: value.kind === 'const' ? '1' : value.higher } : { kind: 'indicator', name: v.split(':')[0]!, ago: extreme(v) ? '1' : '0', period: value.kind === 'indicator' ? value.period : '14', higher: value.kind === 'const' ? '1' : value.higher })
   return (
     <span className="flex min-w-0 gap-1.5">
       <Select aria-label={label} value={id} onChange={pick} options={choices} className="!w-auto min-w-0 flex-1" />
       {value.kind === 'indicator' && <><Input aria-label={t('strategy.period')} list="periods" dir="ltr" className="num !w-24" required pattern="\$?[a-z0-9_]+" value={value.period} onChange={(e) => onChange({ ...value, period: e.target.value })} /><datalist id="periods">{params.map((p) => <option key={p.name} value={`$${p.name}`} />)}</datalist></>}
+      {value.kind !== 'const' && <Select aria-label={t('strategy.higher')} title={t('strategy.higher_help')} className="num !w-20" value={value.higher ?? '1'} onChange={(higher) => onChange({ ...value, higher })} options={[...new Set(['1', '4', '5', '7', '12', '24', value.higher ?? '1'])].map((x) => [x, x === '1' ? '1×' : `${x}×`] as const)} />}
       {value.kind === 'const' && <Num aria-label={t('strategy.number')} className="!w-24" required value={value.value} onChange={(v) => onChange({ kind: 'const', value: v })} />}
     </span>
   )
@@ -148,7 +164,7 @@ export function Strategies() {
   const { t } = useT()
   const date = useDate()
   const q = useApi<Strategy[]>('/strategies')
-  const runs = useApi<S['RunOut'][]>('/backtests')
+  const runs = useApi<S['RunOut'][]>('/backtests', { refetchInterval: whileRunning })
   return (
     <Page title={t('nav.strategies')} intro={t('strategy.intro')} actions={<LinkButton to="/strategies/new">{t('strategy.new')}</LinkButton>}>
       <Card title={t('strategy.list')}>
@@ -166,11 +182,18 @@ export function Strategies() {
   )
 }
 
+/** A list with unfinished runs keeps itself current. */
+const whileRunning = (q: { state: { data?: S['RunOut'][] } }) => (q.state.data?.some((r) => r.status === 'queued' || r.status === 'running') ? 2000 : false)
+
 function RunTable({ runs }: { runs: S['RunOut'][] }) {
   const { t, code } = useT()
   const date = useDate()
+  const go = useNavigate()
+  const [chosen, setChosen] = useState<string[]>([])
   return (
+    <>
     <Table caption={t('strategy.recent_runs')} rows={runs} id={(r) => r.id} columns={[
+      { head: t('backtest.pick'), cell: (r) => r.status === 'succeeded' && <input type="checkbox" className="size-4 accent-[var(--brass)]" aria-label={t('backtest.pick_run', { symbol: r.symbol, at: date(r.created_at) })} checked={chosen.includes(r.id)} disabled={chosen.length >= 6 && !chosen.includes(r.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, r.id] : chosen.filter((x) => x !== r.id))} /> },
       { head: t('common.created'), cell: (r) => <TextLink to={`/backtests/${r.id}`}>{date(r.created_at)}</TextLink> },
       { head: t('common.instrument'), cell: (r) => <N>{r.symbol} {r.timeframe}</N> },
       { head: t('strategy.version'), cell: (r) => <N>v{r.version_number}</N> },
@@ -179,6 +202,8 @@ function RunTable({ runs }: { runs: S['RunOut'][] }) {
       { head: code('bt_metric', 'max_drawdown'), end: true, cell: (r) => <N>{formatPercent(r.metrics.full?.max_drawdown, 1)}</N> },
       { head: code('bt_metric', 'trades'), end: true, cell: (r) => <N>{formatNumber(r.metrics.full?.trades)}</N> },
     ]} />
+    {runs.length > 1 && <div className="mt-3"><Button variant="secondary" disabled={chosen.length < 2} onClick={() => void go(`/backtests/compare?${chosen.map((x) => `ids=${x}`).join('&')}`)}>{t('backtest.compare_n', { n: chosen.length })}</Button></div>}
+    </>
   )
 }
 
@@ -265,7 +290,7 @@ export function StrategyPage() {
   const [tab, setTab] = useState<'test' | 'versions'>('test')
   const isNew = id === 'new'
   const q = useApi<Strategy>(isNew ? null : `/strategies/${id}`)
-  const runs = useApi<S['RunOut'][]>(isNew ? null : `/backtests?strategy_id=${id}`)
+  const runs = useApi<S['RunOut'][]>(isNew ? null : `/backtests?strategy_id=${id}`, { refetchInterval: whileRunning })
   const act = useSave(['/strategies'])
   const remove = useSave(['/strategies', '/backtests'], () => go('/strategies'))
   if (isNew) return <NewStrategy />

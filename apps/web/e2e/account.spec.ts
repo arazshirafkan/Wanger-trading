@@ -94,7 +94,7 @@ test('the sign-in form does not move once it is shown', async ({ page }) => {
     await new Promise<void>((resolve) => (answer = resolve))
     await route.continue()
   })
-  await page.goto('/')
+  await page.goto('/login')
   await expect(page.getByRole('main').getByRole('status')).toBeVisible()
   await expect(page.getByLabel('Email')).toHaveCount(0)
   answer()

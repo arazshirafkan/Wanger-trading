@@ -126,13 +126,12 @@ export function Bars({ rows, label, signed }: { rows: BarRow[]; label: string; s
   )
 }
 
-/** Distribution of R multiples; bins to the left of zero are losses. */
-export function Histogram({ values, label, unit }: { values: number[]; label: string; unit: string }) {
+/** Distribution of results; bins to the left of zero are losses. The outermost bins hold everything beyond them. */
+export function Histogram({ values, label, unit, step = 0.5 }: { values: number[]; label: string; unit: string; step?: number }) {
   const { t } = useT()
   const [ref, width] = useWidth()
   const [at, setAt] = useState<number | null>(null)
-  const step = 0.5
-  const clamp = (v: number) => Math.min(Math.max(v, -4), 5.99)
+  const clamp = (v: number) => Math.min(Math.max(v, -8 * step), 11.98 * step)
   const bins = new Map<number, number>()
   for (const v of values) { const k = Math.floor(clamp(v) / step); bins.set(k, (bins.get(k) ?? 0) + 1) }
   const keys = [...bins.keys()]
@@ -141,7 +140,8 @@ export function Histogram({ values, label, unit }: { values: number[]; label: st
   const height = 200
   const w = (width - 10) / rows.length
   const top = Math.max(...rows.map((r) => r.n), 1)
-  const name = (r: { from: number }) => `${r.from} … ${r.from + step} ${unit}`
+  const tidy = (v: number) => +v.toFixed(4)
+  const name = (r: { from: number }) => `${tidy(r.from)} … ${tidy(r.from + step)} ${unit}`
   return (
     <Frame table={<Table caption={label} rows={rows.filter((r) => r.n)} id={(r) => String(r.from)} columns={[{ head: unit, cell: (r) => <span className="num">{name(r)}</span> }, { head: t('chart.count'), end: true, cell: (r) => <span className="num">{r.n}</span> }]} />}>
       <div ref={ref} dir="ltr" className="relative">
@@ -153,7 +153,7 @@ export function Histogram({ values, label, unit }: { values: number[]; label: st
                 <rect x={5 + i * w} y={0} width={w} height={height - 20} fill="transparent" />
                 {r.n > 0 && <path d={`M${6 + i * w},${height - 22}v${-(h - 3)}q0,-3 3,-3h${Math.max(w - 8, 0)}q3,0 3,3v${h - 3}z`} fill={r.from < 0 ? 'var(--down)' : 'var(--up)'} opacity={at === null || at === i ? 1 : 0.55} />}
                 {r.n > 0 && w > 16 && <text x={5 + i * w + w / 2} y={height - 26 - h} textAnchor="middle" fontSize="11" fill="var(--muted)" className="num">{r.n}</text>}
-                {Number.isInteger(r.from) && <text x={5 + i * w} y={height - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" className="num">{r.from}</text>}
+                {(first + i) % 2 === 0 && <text x={5 + i * w} y={height - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" className="num">{tidy(r.from)}</text>}
               </g>
             )
           })}

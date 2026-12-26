@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useApi, useSave, type S } from '@/api/client'
-import type { Account } from '@/api/types'
+import type { Account, Metrics } from '@/api/types'
+import { LineChart } from '@/charts'
 import { useT } from '@/i18n'
-import { formatMoney, formatNumber, formatPrice, useDate } from '@/i18n/format'
+import { formatMoney, formatNumber, formatPercent, formatPrice, useDate } from '@/i18n/format'
 import { Badge, Button, Card, ConfirmButton, Dialog, Empty, ErrorNote, Field, Input, Load, N, Notice, Num, Page, Pager, Pnl, Select, Stat, Stats, Table, Tabs, toast } from '@/ui'
-import { asOptions, CURRENCIES, Direction, Freshness, InstrumentSelect, StatusBadge, TextLink, useInstruments } from './shared'
+import { asOptions, CURRENCIES, Direction, Freshness, InstrumentSelect, MetricValue, StatusBadge, TextLink, useInstruments } from './shared'
 
 const REFRESH = ['/paper', '/overview', '/journal', '/performance', '/risk', '/decisions', '/notifications']
 
@@ -34,13 +35,13 @@ function AccountForm({ onDone }: { onDone: (a: Account) => void }) {
 function Ticket({ account }: { account: Account }) {
   const { t, code } = useT()
   const { byId } = useInstruments()
-  const [f, setF] = useState({ instrument_id: '', side: 'buy', type: 'market', quantity: '', price: '', stop_loss: '', take_profit: '' })
+  const [f, setF] = useState({ instrument_id: '', side: 'buy', type: 'market', quantity: '', price: '', limit: '', stop_loss: '', take_profit: '' })
   const [nonce, setNonce] = useState(0)
   const key = useMemo(() => `${nonce}-${crypto.randomUUID()}`, [nonce])
   const quote = useApi<S['QuoteOut']>(byId.get(f.instrument_id)?.source_id ? `/market/${f.instrument_id}/quote` : null, { refetchInterval: 10_000 })
-  const order = useSave<S['OrderOut']>(REFRESH, (o) => { toast(code('order_toast', o.status)); setNonce((n) => n + 1); setF({ ...f, quantity: '', price: '', stop_loss: '', take_profit: '' }) })
+  const order = useSave<S['OrderOut']>(REFRESH, (o) => { toast(code('order_toast', o.status)); setNonce((n) => n + 1); setF({ ...f, quantity: '', price: '', limit: '', stop_loss: '', take_profit: '' }) })
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v })
-  const submit = () => order.mutate({ path: `/paper/accounts/${account.id}/orders`, body: { instrument_id: f.instrument_id, side: f.side, type: f.type, quantity: f.quantity, client_key: key, stop_loss: f.stop_loss || null, take_profit: f.take_profit || null, ...(f.type === 'limit' ? { limit_price: f.price } : f.type === 'stop' ? { stop_price: f.price } : {}) } })
+  const submit = () => order.mutate({ path: `/paper/accounts/${account.id}/orders`, body: { instrument_id: f.instrument_id, side: f.side, type: f.type, quantity: f.quantity, client_key: key, stop_loss: f.stop_loss || null, take_profit: f.take_profit || null, ...(f.type === 'limit' ? { limit_price: f.price } : f.type === 'stop' ? { stop_price: f.price } : f.type === 'stop_limit' ? { stop_price: f.price, limit_price: f.limit } : {}) } })
   return (
     <Card title={t('paper.ticket')} note={t('paper.ticket_note')}>
       <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -49,9 +50,10 @@ function Ticket({ account }: { account: Account }) {
         {quote.data && !quote.data.tradable && <Notice tone="warn">{t('paper.not_tradable')}</Notice>}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('common.side')}><Select value={f.side} onChange={set('side')} options={[['buy', code('side', 'buy')], ['sell', code('side', 'sell')]]} /></Field>
-          <Field label={t('common.type')}><Select value={f.type} onChange={set('type')} options={(['market', 'limit', 'stop'] as const).map((x) => [x, code('order_type', x)] as const)} /></Field>
+          <Field label={t('common.type')}><Select value={f.type} onChange={set('type')} options={(['market', 'limit', 'stop', 'stop_limit'] as const).map((x) => [x, code('order_type', x)] as const)} /></Field>
           <Field label={t('common.quantity')}><Num required value={f.quantity} onChange={set('quantity')} /></Field>
-          {f.type !== 'market' && <Field label={code('order_type', f.type)}><Num required value={f.price} onChange={set('price')} /></Field>}
+          {f.type !== 'market' && <Field label={code('order_type', f.type === 'stop_limit' ? 'stop' : f.type)}><Num required value={f.price} onChange={set('price')} /></Field>}
+          {f.type === 'stop_limit' && <Field label={code('order_type', 'limit')} hint={t('paper.stop_limit_hint')}><Num required value={f.limit} onChange={set('limit')} /></Field>}
           <Field label={t('decisions.stop')} hint={t('common.optional')}><Num value={f.stop_loss} onChange={set('stop_loss')} /></Field>
           <Field label={t('journal.target')} hint={t('common.optional')}><Num value={f.take_profit} onChange={set('take_profit')} /></Field>
         </div>
@@ -84,7 +86,7 @@ function Activity({ account }: { account: Account }) {
           { head: t('common.side'), cell: (o) => <Direction value={o.side} /> },
           { head: t('common.type'), cell: (o) => <>{code('order_type', o.type)}{o.parent_id && <span className="text-xs text-muted"> · {t('paper.protective')}</span>}</> },
           { head: t('common.quantity'), end: true, cell: (o) => <N>{formatNumber(o.filled_quantity)} / {formatNumber(o.quantity)}</N> },
-          { head: t('common.price'), end: true, cell: (o) => <N>{formatPrice(o.limit_price ?? o.stop_price)}</N> },
+          { head: t('common.price'), end: true, cell: (o) => <N>{o.type === 'stop_limit' ? `${formatPrice(o.stop_price)} → ${formatPrice(o.limit_price)}` : formatPrice(o.limit_price ?? o.stop_price)}</N> },
           { head: t('common.status'), cell: (o) => <><StatusBadge group="order_status" value={o.status} />{o.status_reason && <div className="text-xs text-muted">{code('order_reason', o.status_reason)}</div>}</> },
           { head: t('common.actions'), end: true, cell: (o) => ['pending', 'open', 'partially_filled'].includes(o.status) && <Button variant="secondary" busy={cancel.isPending} onClick={() => cancel.mutate({ path: `${base}/orders/${o.id}/cancel` })}>{t('common.cancel')}</Button> },
         ]} /><Pager total={d.total} limit={25} offset={offset} onChange={setOffset} /></>}</Load>}
@@ -99,6 +101,33 @@ function Activity({ account }: { account: Account }) {
         {tab === 'check' && <Load q={check}>{(d) => <Notice tone={d.ok ? 'good' : 'bad'}>{d.ok ? t('paper.reconciled', { n: d.checked_executions }) : t('paper.mismatch', { list: d.issues.map((i) => i.code).join(', ') })}</Notice>}</Load>}
         <ErrorNote error={cancel.error} />
       </div>
+    </Card>
+  )
+}
+
+interface PaperPerformance { currency: string; curve: { ts: string; equity: string; index: string }[]; time_weighted_return: string | null; max_drawdown: string | null; current_drawdown: string | null; fees: string; slippage: string; realised_pnl: string; executions: number; trade_currency: string; trades: { sample_size: number; wins: number; losses: number; win_rate_ci: [number, number] | null; metrics: Metrics }; minimum_trades: number }
+function Results({ account }: { account: Account }) {
+  const { t, code } = useT()
+  const date = useDate()
+  const q = useApi<PaperPerformance>(`/paper/accounts/${account.id}/performance`, { refetchInterval: 60_000 })
+  const [growth, setGrowth] = useState(false)
+  return (
+    <Card title={t('paper.results')} note={t('paper.results_note')} actions={<Button variant="ghost" aria-pressed={growth} onClick={() => setGrowth(!growth)}>{t(growth ? 'paper.show_equity' : 'paper.show_growth')}</Button>}>
+      <Load q={q}>
+        {(p) => (
+          <div className="grid gap-4">
+            <Stats>
+              <Stat label={t('paper.twr')} note={t('paper.twr_note')}><Pnl value={p.time_weighted_return} text={formatPercent(p.time_weighted_return, 2, true)} /></Stat>
+              <Stat label={code('bt_metric', 'max_drawdown')} note={t('paper.now_below', { value: formatPercent(p.current_drawdown, 1) })}><N>{formatPercent(p.max_drawdown, 1)}</N></Stat>
+              <Stat label={t('paper.realised')}><Pnl value={p.realised_pnl} currency={p.currency} /></Stat>
+              <Stat label={t('common.fees')}><N>{formatMoney(p.fees, p.currency)}</N></Stat>
+              <Stat label={t('risk.slippage_cost')}><N>{formatMoney(p.slippage, p.currency)}</N></Stat>
+              {(['win_rate', 'profit_factor', 'expectancy'] as const).map((k) => <Stat key={k} label={code('metric', k)}><MetricValue name={k} m={p.trades.metrics[k]} currency={p.trade_currency} /></Stat>)}
+            </Stats>
+            {p.curve.length < 3 ? <p className="text-sm text-muted">{t('paper.curve_soon')}</p> : <LineChart label={t(growth ? 'paper.growth' : 'paper.equity')} height={220} x={p.curve.map((c) => Date.parse(c.ts))} baseline={growth ? 1 : undefined} series={[{ name: t(growth ? 'paper.growth' : 'paper.equity'), color: 'var(--c1)', points: p.curve.map((c) => Number(growth ? c.index : c.equity)) }]} formatX={(v) => date(v)} formatY={(v) => (growth ? formatPercent(v - 1, 1, true) : formatMoney(v))} />}
+          </div>
+        )}
+      </Load>
     </Card>
   )
 }
@@ -145,6 +174,7 @@ function View({ id }: { id: string }) {
                   ]} />
                 )}
               </Card>
+              <Results account={a} />
               <Activity account={a} />
             </div>
             {!a.archived && <Ticket account={a} />}

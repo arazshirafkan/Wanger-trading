@@ -234,7 +234,11 @@ export function Dialog({ title, open, onClose, children, wide }: { title: string
   const id = useId()
   useEffect(() => {
     const d = ref.current
-    if (open && d && !d.open) d.showModal()
+    if (open && d && !d.open) {
+      d.showModal()
+      // Without this the browser picks the close button.
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && d?.open) d.close()
   }, [open])
   return (

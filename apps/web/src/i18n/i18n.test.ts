@@ -5,7 +5,8 @@ import { formatMoney, formatNumber, formatPercent, normaliseNumber } from './for
 import { messages, translate } from './index'
 import { LESSONS } from './lessons'
 
-const { en, fa } = messages
+const en = messages.en!
+const fa = messages.fa!
 const params = (s: string) => [...s.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort()
 
 describe('translations', () => {
@@ -16,7 +17,7 @@ describe('translations', () => {
 
   it('are actually translated', () => {
     const persian = /[\u0600-\u06ff]/
-    const names = /^(indicator\.(rsi|atr)|fact_source\.(coinbase|kraken|fred|twelvedata))$/
+    const names = /^(indicator\.(rsi|atr)|fact_source\.(coinbase|kraken|fred|twelvedata|twelve_data)|fact\.macro_plain)$/
     expect(Object.entries(fa).filter(([k, v]) => !persian.test(v) && !names.test(k))).toEqual([])
     expect(Object.entries(en).filter(([, v]) => persian.test(v))).toEqual([])
   })

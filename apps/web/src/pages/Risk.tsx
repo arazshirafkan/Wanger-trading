@@ -7,6 +7,7 @@ import { useT, type Key } from '@/i18n'
 import { formatMoney, formatNumber, formatPercent, formatPrice } from '@/i18n/format'
 import { Badge, Button, Card, Check, ConfirmButton, Dialog, Empty, ErrorNote, Field, Input, Load, N, Notice, Num, Page, Pnl, Scale, Select, Stat, Stats, Table, Tabs, toast } from '@/ui'
 import { RiskToday } from './Overview'
+import { MarginCard, RiskAnalyticsCard, VolatilityCard } from './RiskTools'
 import { asOptions, CURRENCIES, InstrumentSelect, toTick, useInstruments, useProfiles } from './shared'
 
 type Profile = S['ProfileOut']
@@ -17,11 +18,11 @@ function ProfileForm({ profile, onDone }: { profile?: Profile; onDone: () => voi
   const { t } = useT()
   const [f, setF] = useState({
     name: profile?.name ?? t('risk.main'), account_equity: profile?.account_equity ?? '10000', currency: profile?.currency ?? 'USD', fee: profile ? pct(profile.fee_rate) : '0.1', slip: profile ? pct(profile.slippage_rate) : '0.05', is_default: profile?.is_default ?? true,
-    risk: profile ? pct(profile.limits.max_risk_per_trade) : '1', daily: profile ? pct(profile.limits.max_daily_loss) : '3', leverage: profile?.limits.max_leverage ?? '1', positions: String(profile?.limits.max_open_positions ?? 5), rr: profile?.limits.min_reward_risk ?? '1.5',
+    risk: profile ? pct(profile.limits.max_risk_per_trade) : '1', daily: profile ? pct(profile.limits.max_daily_loss) : '3', weekly: profile ? pct(profile.limits.max_weekly_loss) : '6', leverage: profile?.limits.max_leverage ?? '1', positions: String(profile?.limits.max_open_positions ?? 5), rr: profile?.limits.min_reward_risk ?? '1.5',
   })
   const save = useSave<Profile>(['/risk', '/overview', '/decisions'], () => { toast(t('common.saved')); onDone() })
   const num = (k: Exclude<keyof typeof f, 'name' | 'currency' | 'is_default'>, label: Key, hint?: Key) => <Field label={t(label)} hint={hint && t(hint)}><Num required value={f[k]} onChange={(v) => setF({ ...f, [k]: v })} /></Field>
-  const body = { name: f.name, account_equity: f.account_equity, currency: f.currency, fee_rate: frac(f.fee), slippage_rate: frac(f.slip), is_default: f.is_default, limits: { max_risk_per_trade: frac(f.risk), max_daily_loss: frac(f.daily), max_leverage: f.leverage, max_open_positions: Number(f.positions), min_reward_risk: f.rr } }
+  const body = { name: f.name, account_equity: f.account_equity, currency: f.currency, fee_rate: frac(f.fee), slippage_rate: frac(f.slip), is_default: f.is_default, limits: { max_risk_per_trade: frac(f.risk), max_daily_loss: frac(f.daily), max_weekly_loss: frac(f.weekly), max_leverage: f.leverage, max_open_positions: Number(f.positions), min_reward_risk: f.rr } }
   return (
     <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate(profile ? { method: 'PUT', path: `/risk/profiles/${profile.id}`, body } : { path: '/risk/profiles', body }) }}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -30,6 +31,7 @@ function ProfileForm({ profile, onDone }: { profile?: Profile; onDone: () => voi
         {num('account_equity', 'risk.equity', 'risk.equity_hint')}
         {num('risk', 'risk.max_risk')}
         {num('daily', 'risk.max_daily')}
+        {num('weekly', 'risk.max_weekly', 'risk.weekly_hint')}
         {num('leverage', 'risk.max_leverage')}
         {num('positions', 'risk.max_positions')}
         {num('rr', 'risk.min_rr')}
@@ -61,6 +63,7 @@ function Limits() {
                 { head: t('risk.equity'), end: true, cell: (p) => <N>{formatMoney(p.account_equity, p.currency)}</N> },
                 { head: t('risk.per_trade'), end: true, cell: (p) => <N>{formatPercent(p.limits.max_risk_per_trade)}</N> },
                 { head: t('risk.daily'), end: true, cell: (p) => <N>{formatPercent(p.limits.max_daily_loss)}</N> },
+                { head: t('risk.weekly'), end: true, cell: (p) => <N>{formatPercent(p.limits.max_weekly_loss)}</N> },
                 { head: t('common.actions'), end: true, cell: (p) => <span className="flex justify-end"><button type="button" aria-label={`${t('common.edit')} ${p.name}`} className="grid size-10 place-items-center text-muted hover:text-ink" onClick={() => setEdit(p)}><Pencil size={16} /></button><ConfirmButton label={t('common.delete')} title={t('risk.delete_title')} body={p.name} onConfirm={() => remove.mutate({ method: 'DELETE', path: `/risk/profiles/${p.id}` })}><Trash2 size={16} /></ConfirmButton></span> },
               ]} />
             )}
@@ -140,6 +143,14 @@ export function ExposureView({ e, currency }: { e: Exposure; currency: string })
   )
 }
 
+/** Made-up combinations by asset class. They are not replays of real events, and the page says so. */
+const PRESETS = [
+  ['crypto_crash', { crypto: '-0.5', '*': '-0.05' }],
+  ['equity_selloff', { stock: '-0.25', etf: '-0.2', index: '-0.2', crypto: '-0.35', commodity: '-0.1', '*': '-0.02' }],
+  ['dollar_up', { forex: '-0.08', commodity: '-0.12', crypto: '-0.1', '*': '-0.03' }],
+  ['rally', { crypto: '0.3', stock: '0.12', etf: '0.1', index: '0.1', '*': '0.03' }],
+] as const
+
 function ExposureTab() {
   const { t, code } = useT()
   const scopes = useApi<{ scope: string; id: string; name: string }[]>('/risk/scopes')
@@ -155,12 +166,18 @@ function ExposureTab() {
         <>
           <div className="w-full sm:w-80"><Field label={t('risk.scope')}><Select value={value} onChange={(v) => { setPick(v); stress.reset() }} options={list.map((s) => [`${s.scope}/${s.id}`, `${s.name} (${code('scope', s.scope)})`] as const)} /></Field></div>
           <Card title={t('risk.exposure')}><Load q={q}>{(d) => <>{!d.complete && <div className="mb-3"><Notice tone="warn">{t('risk.incomplete')}</Notice></div>}<ExposureView e={d.exposure} currency={d.currency} /></>}</Load></Card>
+          {value && <RiskAnalyticsCard scope={value} />}
           <Card title={t('risk.stress')} note={t('risk.stress_note')}>
             <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); const [scope, scope_id] = value.split('/'); stress.mutate({ path: '/risk/stress', body: { scope, scope_id, shocks: { '*': frac(shock) } } }) }}>
               <Field label={t('risk.shock')} className="w-40"><Num required value={shock} onChange={setShock} /></Field>
               {['-10', '-20', '-35'].map((x) => <Button key={x} variant="ghost" onClick={() => setShock(x)}><N>{x}%</N></Button>)}
               <Button type="submit" busy={stress.isPending}>{t('risk.run_stress')}</Button>
             </form>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={t('risk.presets')}>
+              <span className="text-muted">{t('risk.presets')}</span>
+              {PRESETS.map(([k, shocks]) => <Button key={k} variant="secondary" disabled={stress.isPending} onClick={() => { const [scope, scope_id] = value.split('/'); stress.mutate({ path: '/risk/stress', body: { scope, scope_id, shocks } }) }}>{code('stress', k)}</Button>)}
+            </div>
+            <p className="mt-1 text-xs text-muted">{t('risk.presets_note')}</p>
             <ErrorNote error={stress.error} />
             {stress.data && (
               <div className="mt-4 grid gap-3" role="status">
@@ -208,7 +225,7 @@ export function Risk() {
   return (
     <Page title={t('nav.risk')} intro={t('risk.intro')}>
       <Tabs label={t('nav.risk')} value={tab} onChange={setTab} tabs={[['limits', t('risk.tab_limits')], ['size', t('risk.tab_size')], ['exposure', t('risk.tab_exposure')], ['ruin', t('risk.tab_ruin')]]} />
-      {tab === 'limits' ? <Limits /> : tab === 'size' ? <Calculator /> : tab === 'exposure' ? <ExposureTab /> : <Ruin />}
+      {tab === 'limits' ? <Limits /> : tab === 'size' ? <><Calculator /><div className="grid items-start gap-5 xl:grid-cols-2"><VolatilityCard /><MarginCard /></div></> : tab === 'exposure' ? <ExposureTab /> : <Ruin />}
     </Page>
   )
 }
