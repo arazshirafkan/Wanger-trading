@@ -322,10 +322,11 @@ class TwelveDataProvider(HttpSource):
 
     def __init__(self, api_key: str, transport: httpx.BaseTransport | None = None) -> None:
         super().__init__("https://api.twelvedata.com", transport=transport)
-        self._key = api_key
+        # In a header and not in the address, which proxies and error messages record.
+        self._client.headers["Authorization"] = f"apikey {api_key}"
 
     def _call(self, path: str, **params: Any) -> Any:
-        data = self.json(path, {**params, "apikey": self._key})
+        data = self.json(path, params)
         if isinstance(data, dict) and data.get("status") == "error":
             raise ProviderError(f"provider error {data.get('code')}")
         return data

@@ -310,6 +310,7 @@ def update_profile(body: ProfileIn, user: CurrentUser, db: Db) -> UserOut:
 
 @me_router.post("/password")
 def change_password(body: PasswordIn, session: CurrentSession, db: Db) -> Ok:
+    _limit_codes(session.user)  # a borrowed session must not become a way to guess the password
     service.change_password(db, session.user, session.id, body.current_password, body.new_password)
     return Ok()
 

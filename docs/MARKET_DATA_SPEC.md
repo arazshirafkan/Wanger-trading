@@ -15,8 +15,8 @@
 - Yahoo Finance is not used: it has no official free interface, and its terms restrict automated use.
 - ES, MES, CL and GC futures have contract specifications only. No free, permitted price source is known, so they show
   "no data source" and cannot be paper-traded.
-- **These services set their own terms, and showing their data to other people may need permission.** Personal use was the
-  basis for choosing them. A public operator must check each one.
+- **Most of these terms cover personal use only.** Showing the data to other people needs permission from Coinbase, Kraken,
+  Twelve Data and the index owners: see [DATA_LICENSES](DATA_LICENSES.md).
 
 ## Freshness
 

@@ -22,7 +22,7 @@ that button to appear.
 | Script injection | React escaping, no raw HTML, a content security policy that allows only own scripts | API and browser tests |
 | SQL injection | Bound parameters only | `test_sql_injection_is_data` |
 | Malicious uploads | Only real images, with everything but the picture removed; generated names; size limits | `test_only_real_images`, `test_path_traversal_and_size` |
-| Hostile strategy code | [Sandbox](docs/adr/0005-strategy-sandbox.md) | `test_escapes_never_succeed`, `test_kernel_filter_holds_when_the_screen_is_bypassed` |
+| Hostile strategy code | [Sandbox](docs/adr/0005-strategy-sandbox.md) | `test_escapes_never_succeed`, `test_kernel_filter_holds_when_the_screen_is_bypassed`, `test_a_flood_of_output_cannot_fill_the_memory_of_the_worker` |
 | Account takeover through Google | PKCE, `state`, `nonce`, no linking by matching email | mocked provider tests |
 | Private data to an AI provider | Consent per user; nothing is sent without it | mocked provider tests |
 | Reading the service figures | `/metrics` does not exist without its token and holds no ids or user data | `test_metrics_need_their_token_and_hold_no_identifiers` |
@@ -44,4 +44,4 @@ Containers run as an unprivileged user with a read-only file system, no capabili
 - **Rate limits count per process** when Redis is absent.
 - **The code has had no independent security review.** Arrange one before inviting the public.
 
-The latest self-review is in [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md#security-review).
+The latest audit, not an independent one, is [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).

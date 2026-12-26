@@ -6,6 +6,7 @@ import ast
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -62,30 +63,37 @@ def run_code(code: str, bars: dict[str, list[float]], runs: list[dict[str, float
     if not settings.strategy_sandbox_enabled or not sys.platform.startswith("linux"):
         raise UnavailableError("sandbox_unavailable", "Python strategies are disabled on this server")
     validate_code(code)
+    # "null, " for every bar of every run, the brackets, and an escaped error message.
+    output_bytes = 10_000 + len(runs) * (6 * len(bars["close"]) + 4)
     request = {
         "code": code,
         "bars": bars,
         "runs": runs,
         "cpu_seconds": settings.sandbox_cpu_seconds,
         "memory_mb": settings.sandbox_memory_mb,
+        "output_bytes": output_bytes,
     }
     try:
-        done = subprocess.run(  # noqa: S603 - fixed argv; untrusted code travels on stdin
-            [sys.executable, "-I", "-S", str(RUNNER), str(SDK)],
-            input=json.dumps(request).encode(),
-            capture_output=True,
-            timeout=settings.sandbox_cpu_seconds + 10,
-            env={},
-            cwd="/",
-            check=False,
-        )
+        with tempfile.TemporaryFile() as output:
+            done = subprocess.run(  # noqa: S603 - fixed argv; untrusted code travels on stdin
+                [sys.executable, "-I", "-S", str(RUNNER), str(SDK)],
+                input=json.dumps(request).encode(),
+                stdout=output,
+                stderr=subprocess.DEVNULL,
+                timeout=settings.sandbox_cpu_seconds + 10,
+                env={},
+                cwd="/",
+                check=False,
+            )
+            output.seek(0)
+            raw = output.read(output_bytes)
     except subprocess.TimeoutExpired as exc:
         raise ValidationError("strategy_timeout", "strategy exceeded its time limit", field="code") from exc
     if done.returncode != 0:
         if done.returncode in (-24, -9):  # SIGXCPU / SIGKILL at the hard CPU limit
             raise ValidationError("strategy_timeout", "strategy exceeded its CPU limit", field="code")
         raise ValidationError("strategy_killed", "strategy was stopped by the sandbox", field="code")
-    return _parse(done.stdout, len(bars["close"]), len(runs))
+    return _parse(raw, len(bars["close"]), len(runs))
 
 
 def _parse(raw: bytes, bars: int, runs: int) -> list[list[int | None]]:

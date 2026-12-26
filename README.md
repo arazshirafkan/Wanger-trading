@@ -5,6 +5,9 @@
 A decision-support platform for people who trade: write the plan before the trade, check it against your own
 limits, practise with simulated money, and review the decision later without hindsight.
 
+**Status: private beta, not ready for production or public use.** The market-data licences do not yet cover other
+people, and no outside reviewer has checked the security: [release readiness](docs/RELEASE_READINESS.md).
+
 It never sends a real order, never holds a broker's credentials, and never predicts profit.
 
 | Module | What it does |

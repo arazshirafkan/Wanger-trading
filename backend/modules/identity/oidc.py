@@ -55,7 +55,7 @@ def _http() -> httpx.Client:
     return httpx.Client(timeout=10)
 
 
-def _metadata(client: httpx.Client, provider: OidcProvider) -> dict[str, Any]:
+def metadata(client: httpx.Client, provider: OidcProvider) -> dict[str, Any]:
     response = client.get(f"{provider.issuer}/.well-known/openid-configuration")
     response.raise_for_status()
     data: dict[str, Any] = response.json()
@@ -74,7 +74,7 @@ def begin(provider: OidcProvider, link_user: str | None) -> tuple[str, str]:
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     try:
         with _http() as client:
-            endpoint = _metadata(client, provider)["authorization_endpoint"]
+            endpoint = metadata(client, provider)["authorization_endpoint"]
     except (httpx.HTTPError, KeyError, ValueError) as exc:
         raise AuthError("oidc_failed", "identity provider is unavailable") from exc
     query = {
@@ -107,7 +107,7 @@ def complete(
     saved = _read_cookie(cookie, provider, state)
     try:
         with _http() as client:
-            meta = _metadata(client, provider)
+            meta = metadata(client, provider)
             tokens = client.post(
                 meta["token_endpoint"],
                 data={

@@ -7,6 +7,8 @@ x-prod: &prod
   WANGER_ALLOWED_ORIGINS: '["https://${WANGER_DOMAIN}"]'
   WANGER_COOKIE_SECURE: "true"
   WANGER_TRUSTED_PROXY_HOPS: "1"
+  # Private beta: accounts are made with "python -m backend.cli create-user".
+  WANGER_REGISTRATION_ENABLED: ${WANGER_REGISTRATION_ENABLED:-false}
 
 services:
   migrate: { environment: *prod }

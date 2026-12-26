@@ -173,6 +173,8 @@ def hub() -> Hub:
 
 def feed_symbol(i: Instrument) -> tuple[str, str] | None:
     """How the venue's feed names this instrument, or None when it has no live feed."""
+    if i.source_id in get_settings().disabled_sources:
+        return None
     if i.source_id == "coinbase" and i.source_symbol:
         return "coinbase", i.source_symbol
     if i.source_id == "kraken" and i.base_asset:

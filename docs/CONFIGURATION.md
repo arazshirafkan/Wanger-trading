@@ -23,7 +23,7 @@ With `WANGER_ENV=production` the application refuses to start unless these are s
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `WANGER_REGISTRATION_ENABLED`, `WANGER_PASSWORD_AUTH_ENABLED` | `true` | Allow new accounts; allow passwords |
+| `WANGER_REGISTRATION_ENABLED`, `WANGER_PASSWORD_AUTH_ENABLED` | `true` | Allow new accounts (`false` behind the production overlay); allow passwords |
 | `WANGER_SESSION_HOURS`, `WANGER_SESSION_IDLE_HOURS` | 336, 72 | Longest life of a session, and without use |
 | `WANGER_RATE_LIMIT_ENABLED` | `true` | Must stay on in production |
 | `WANGER_TRUSTED_PROXY_HOPS` | 0 | Reverse proxies in front of the API |
@@ -43,6 +43,7 @@ With `WANGER_ENV=production` the application refuses to start unless these are s
 | Setting | Default | Meaning |
 |---|---|---|
 | `WANGER_TWELVE_DATA_API_KEY` | – | **Secret.** US shares and ETFs, free key |
+| `WANGER_DISABLED_SOURCES` | `[]` | Sources not to use: `coinbase`, `kraken`, `fred`, `twelve_data`; see [DATA_LICENSES](DATA_LICENSES.md) |
 | `WANGER_PROVIDER_TIMEOUT_SECONDS` | 12 | For one call to a price source |
 | `WANGER_AI_BASE_URL`, `WANGER_AI_MODEL` | – | Any OpenAI-compatible endpoint |
 | `WANGER_AI_API_KEY` | – | **Secret** |

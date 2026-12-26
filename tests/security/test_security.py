@@ -1,5 +1,6 @@
 import contextlib
 import re
+import tracemalloc
 
 import pytest
 from fastapi.testclient import TestClient
@@ -407,6 +408,39 @@ class TestSandbox:
         with pytest.raises(ValidationError):
             run_code(code, bars, [{}])
 
+    @pytest.mark.parametrize("stream", ["stdout", "stderr"])
+    def test_a_flood_of_output_cannot_fill_the_memory_of_the_worker(self, stream):
+        from backend.modules.backtesting import sandbox
+
+        code = f"""
+from wanger_sdk import Strategy
+import statistics
+class S(Strategy):
+    def on_bar(self, ctx):
+        return 'flat'
+block = "x" * 1_000_000
+for i in range(400):
+    statistics.sys.{stream}.write(block)
+"""
+        bars = {k: [1.0] * 5 for k in ("ts", "open", "high", "low", "close", "volume")}
+        tracemalloc.start()
+        try:
+            if stream == "stdout":
+                with pytest.raises(ValidationError):
+                    sandbox.run_code(code, bars, [{}])
+            else:  # goes nowhere, so the strategy itself still works
+                assert sandbox.run_code(code, bars, [{}]) == [[0] * 5]
+            assert tracemalloc.get_traced_memory()[1] < 5_000_000
+        finally:
+            tracemalloc.stop()
+
+    def test_a_full_answer_fits(self):
+        from backend.modules.backtesting.sandbox import run_code
+
+        code = "from wanger_sdk import Strategy\nclass S(Strategy):\n    def on_bar(self, ctx):\n        return 'short'\n"
+        bars = {k: [1.0] * 3000 for k in ("ts", "open", "high", "low", "close", "volume")}
+        assert run_code(code, bars, [{}] * 4) == [[-1] * 3000] * 4
+
     @pytest.mark.parametrize(
         "action", ["os.system('true')", "open('/etc/passwd').read()", "socket.socket()", "os.kill(1, 0)"]
     )
@@ -487,3 +521,29 @@ def test_a_part_of_an_older_release_is_missing_not_a_page(database, tmp_path):
         assert (old.status_code, old.headers["cache-control"]) == (404, "no-store")
         assert c.get("/journal").text == "<p>app</p>"
         assert "root:" not in c.get("/..%2f..%2f..%2f..%2fetc/passwd").text
+
+
+def test_a_borrowed_session_cannot_guess_the_password(api, monkeypatch):
+    monkeypatch.setattr(get_settings(), "rate_limit_enabled", True)
+    wrong = {"current_password": "not-the-password", "new_password": "another-good-1"}
+    codes = [api.http.post("/api/v1/me/password", json=wrong).status_code for _ in range(11)]
+    assert codes[:10] == [422] * 10 and codes[10] == 429
+
+
+def test_the_operator_makes_accounts_while_registration_is_closed(api, monkeypatch, capsys):
+    import sys
+    import uuid
+
+    from backend import cli
+
+    monkeypatch.setattr(get_settings(), "registration_enabled", False)
+    monkeypatch.setattr("getpass.getpass", lambda _: "correct-horse-9")
+    address = f"{uuid.uuid4().hex}@example.com"
+    monkeypatch.setattr(sys, "argv", ["wanger", "create-user", address, "Guest"])
+    cli.main()
+    assert "account created" in capsys.readouterr().out
+    login = {"email": address, "password": "correct-horse-9"}
+    assert api.http.post("/api/v1/auth/register", json=login | {"display_name": "x"}).status_code == 403
+    assert api.http.post("/api/v1/auth/login", json=login).status_code == 200
+    with pytest.raises(SystemExit, match="already exists"):
+        cli.main()

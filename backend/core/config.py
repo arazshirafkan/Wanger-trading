@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     smtp_from: str | None = None
 
     twelve_data_api_key: SecretStr | None = None
+    # Sources this installation must not use, for example because their terms do not permit it.
+    disabled_sources: list[Literal["coinbase", "kraken", "fred", "twelve_data"]] = []
     market_data_fixture: bool = False
     provider_timeout_seconds: float = 12.0
 

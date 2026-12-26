@@ -22,12 +22,13 @@ ALLOWED = {
 }
 
 
-def lock_down(cpu_seconds, memory_mb):
+def lock_down(cpu_seconds, memory_mb, output_bytes):
     memory = memory_mb * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
     resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+    # Standard output is a file, so this caps what untrusted code can make the parent read.
+    resource.setrlimit(resource.RLIMIT_FSIZE, (output_bytes, output_bytes))
     arch, numbers = ALLOWED[platform.machine()]
 
     def ins(code, jt, jf, k):
@@ -79,7 +80,7 @@ def main():
     scope = {"__builtins__": allowed, "__name__": "strategy"}
     error = sys.stdout
     try:
-        lock_down(request["cpu_seconds"], request["memory_mb"])
+        lock_down(request["cpu_seconds"], request["memory_mb"], request["output_bytes"])
     except Exception as exc:
         error.write(json.dumps({"ok": False, "code": "sandbox_unavailable", "error": str(exc)}))
         return

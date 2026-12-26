@@ -19,7 +19,10 @@ You need a Linux server with Docker, a domain name that points to it, and ports 
    docker compose -f docker-compose.yml -f infrastructure/compose.production.yml up --build -d
    ```
 5. Check `https://<your domain>/ready`: `database` and `worker` must be `ok`.
-6. Create your account. If the installation is only for you, set `WANGER_REGISTRATION_ENABLED=false` and start it again.
+6. Create your account; registration is closed behind this overlay unless you set `WANGER_REGISTRATION_ENABLED=true`:
+   ```sh
+   docker compose exec api python -m backend.cli create-user you@example.com "Your name"
+   ```
 7. Set up daily [backups](OPERATIONS.md#backup) and an outside check of `/ready`.
 
 The overlay adds Caddy, which obtains and renews the HTTPS certificate for free. In production mode the application
@@ -36,15 +39,22 @@ untested.
 2. Register `<WANGER_PUBLIC_URL>/api/v1/auth/oidc/google/callback` as the redirect URI.
 3. Put the client id and secret in `WANGER_GOOGLE_CLIENT_ID` and `WANGER_GOOGLE_CLIENT_SECRET` in `.env`, never in Git.
 
+4. Prove it: `docker compose exec api python -m backend.cli check-services` asks Google whether the id and secret are right.
+   Then sign in once with a browser, which alone proves the whole path.
+
+## US shares (optional)
+
+Create a free key at [Twelve Data](https://twelvedata.com), set `WANGER_TWELVE_DATA_API_KEY`, and run `check-services` as above.
+
 ## Email (optional)
 
 Any SMTP server works. Set the `WANGER_SMTP_*` values from [.env.example](../.env.example); production requires an
 encrypted connection. New accounts then receive a link to confirm their address, and *Forgot your password?* appears on
-the sign-in page. Messages are sent by the worker and retried. Make sure `WANGER_PUBLIC_URL` is right: the links use it.
+the sign-in page. `python -m backend.cli check-services --email-to you@example.com` sends a test message. Messages are sent by the worker and retried. Make sure `WANGER_PUBLIC_URL` is right: the links use it.
 
 ## More people
 
-One API process answered 100 people at once in 34 ms (median) on four cores; beyond that, answers slow down. Set
+One API process answered 100 people at once in 16 ms (median) on four cores; beyond that, answers slow down. Set
 `WEB_CONCURRENCY=2` in `.env` for a second process, which helped 200 people ([figures](RELEASE_READINESS.md#performance)). Each
 process may open 42 database connections and PostgreSQL allows 100, so raise `max_connections` before using three.
 
@@ -68,7 +78,7 @@ tables with their contents.
 
 ## Before inviting other people
 
-- Read the terms of each [market-data source](MARKET_DATA_SPEC.md#sources); public display may need permission.
+- Get permission for the market data, or switch the sources off: [DATA_LICENSES](DATA_LICENSES.md).
 - Encrypt the disk and the backups.
 - Publish a privacy notice and terms of use that fit your country, starting from [PRIVACY](PRIVACY.md) and the
   [risk disclosure](RISK_DISCLOSURE.md), and check whether local rules on financial services

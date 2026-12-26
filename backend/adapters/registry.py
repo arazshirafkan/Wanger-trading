@@ -36,7 +36,7 @@ def providers() -> dict[str, MarketDataProvider]:
     }
     if settings.twelve_data_api_key:
         found["twelve_data"] = TwelveDataProvider(settings.twelve_data_api_key.get_secret_value())
-    return found
+    return {name: p for name, p in found.items() if name not in settings.disabled_sources}
 
 
 @lru_cache

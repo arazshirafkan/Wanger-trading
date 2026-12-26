@@ -6,7 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 First complete version, 0.1.0. Not deployed or tagged yet.
 
+### Security
+- A strategy can no longer fill the worker's memory with output; the other corrections are in `docs/SECURITY_AUDIT.md`.
+- Registration is closed behind the production overlay.
+
 ### Added
+- `check-services` proves Google, Twelve Data and email with the operator's own settings; `create-user` makes accounts.
+- `WANGER_DISABLED_SOURCES`, and a reading of every source's licence in `docs/DATA_LICENSES.md`.
 - Indicator library checked against TA-Lib, and an analysis of each instrument with evidence, levels, scenarios and limits.
 - Charts with 15 indicators, volume profile, drawings, Fibonacci tools, live prices and saved layouts.
 - Scanner, watchlists and favourites; alerts on price and indicators, in the app or by email.

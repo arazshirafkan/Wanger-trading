@@ -27,6 +27,8 @@ REQUIRED = [
     "docs/RISK_ENGINE_SPEC.md",
     "docs/AI_POLICY.md",
     "docs/CONFIGURATION.md",
+    "docs/DATA_LICENSES.md",
+    "docs/SECURITY_AUDIT.md",
     "docs/FINANCIAL_METHODOLOGY.md",
     "docs/PRIVACY.md",
     "docs/RISK_DISCLOSURE.md",

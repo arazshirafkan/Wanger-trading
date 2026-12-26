@@ -38,6 +38,13 @@ def register(db: Session, email: str, password: str, display_name: str, locale: 
     settings = get_settings()
     if not settings.password_auth_enabled or not settings.registration_enabled:
         raise ForbiddenError("registration_disabled", "registration is disabled")
+    return create_user(db, email, password, display_name, locale, timezone)
+
+
+def create_user(
+    db: Session, email: str, password: str, display_name: str, locale: str = "en", timezone: str = "UTC"
+) -> User:
+    settings = get_settings()
     email = normalise_email(email)
     check_password_policy(password, email)
     if db.scalar(select(User.id).where(User.email == email)):
