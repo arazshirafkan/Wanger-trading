@@ -5,6 +5,7 @@ of the file are put to a real model by ``tests/external/test_language_model.py``
 """
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -151,3 +152,31 @@ def test_outage_is_reported(api):
     market.DOWN.update({"coinbase", "kraken"})
     message, codes = ask(api, "historical_comparison", instrument_id=never_loaded)
     assert not codes and message["content"]["unavailable"]
+
+
+def test_the_example_in_the_instructions_is_true_for_the_sheet(api, monkeypatch):
+    """A real small model copied the example word for word, so it must itself be a statement that may pass."""
+    from backend.modules.ai_research import service
+
+    seen: dict[str, str] = {}
+
+    class Copycat:
+        name, is_local = "copycat", True
+
+        def complete(self, system, prompt, schema):
+            from backend.adapters.ai import Completion
+
+            seen["system"] = system
+            example = re.search(r'\{"facts": \[(\{.*?\})\], "interpretation"', system)
+            assert example
+            text = json.dumps(
+                {"facts": [json.loads(example.group(1))], "interpretation": [], "speculation": []}
+            )
+            return Completion(text=text, input_tokens=1, output_tokens=1)
+
+    monkeypatch.setattr(service, "language_model", lambda: Copycat())
+    btc = api.instrument("BTC-USD")
+    for workflow in ("historical_comparison", "market_research", "indicator_explanation"):
+        body = {"workflow": workflow, "question": "Explain", "instrument_id": btc, "use_ai": True}
+        content = api.post("/research/ask", body)["messages"][-1]["content"]
+        assert content["statements"], (workflow, content["notice"], seen["system"][-400:])

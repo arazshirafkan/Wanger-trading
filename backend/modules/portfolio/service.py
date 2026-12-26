@@ -201,20 +201,32 @@ def rebalance(
             else [1.0] * len(instruments)
         )
         wanted = [Decimal(repr(w)) for w in analytics.target_weights(method, spread, float(1 - cash_weight))]
-    rows, turnover = [], ZERO
-    for h, weight in zip(v.holdings, wanted, strict=True):
-        assert h.market_value is not None and h.price is not None
-        unit = h.market_value / h.row.quantity  # value of one unit in portfolio currency
-        change = floor_to_step(
-            abs(v.value * weight - h.market_value) / unit, h.row.instrument.spec.quantity_step
-        )
-        change = change if v.value * weight >= h.market_value else -change
-        turnover += abs(change) * unit
-        rows.append({
-            "instrument_id": h.row.instrument_id, "symbol": h.row.instrument.symbol, "current_weight": h.market_value / v.value,
-            "target_weight": weight, "quantity_change": change, "value_change": change * unit, "price": h.price,
-            "price_source": h.price_source, "freshness": h.freshness, "weight_after": (h.market_value + change * unit) / v.value,
-        })  # fmt: skip
+    whole = v.value
+
+    def trades(invested: Decimal) -> tuple[list[dict[str, Any]], Decimal, Decimal]:
+        rows, turnover = [], ZERO
+        for h, weight in zip(v.holdings, wanted, strict=True):
+            assert h.market_value is not None and h.price is not None
+            unit = h.market_value / h.row.quantity  # value of one unit in portfolio currency
+            goal = invested * weight
+            change = floor_to_step(abs(goal - h.market_value) / unit, h.row.instrument.spec.quantity_step)
+            change = change if goal >= h.market_value else -change
+            turnover += abs(change) * unit
+            rows.append({
+                "instrument_id": h.row.instrument_id, "symbol": h.row.instrument.symbol, "current_weight": h.market_value / whole,
+                "target_weight": weight, "quantity_change": change, "value_change": change * unit, "price": h.price,
+                "price_source": h.price_source, "freshness": h.freshness, "weight_after": (h.market_value + change * unit) / whole,
+            })  # fmt: skip
+        left = portfolio.cash - sum((r["value_change"] for r in rows), ZERO) - turnover * fee_rate
+        return rows, turnover, left
+
+    rows, turnover, cash_after = trades(whole)
+    reserve = ZERO
+    for _ in range(10):
+        if cash_after >= 0 or portfolio.cash < 0:
+            break
+        reserve -= cash_after  # the fees must be paid from somewhere, so slightly less is invested
+        rows, turnover, cash_after = trades(whole - reserve)
 
     def statistics(key: str) -> dict[str, Any] | None:
         found = (
@@ -227,6 +239,6 @@ def rebalance(
     return {
         "method": method, "currency": portfolio.currency, "value": v.value, "rows": rows, "turnover": turnover,
         "turnover_fraction": turnover / v.value, "estimated_fees": turnover * fee_rate, "fee_rate": fee_rate,
-        "cash_before": portfolio.cash, "cash_after": portfolio.cash - sum((r["value_change"] for r in rows), ZERO) - turnover * fee_rate,
+        "cash_before": portfolio.cash, "cash_after": cash_after,
         "before": statistics("current_weight"), "after": statistics("weight_after"), "missing": missing,
     }  # fmt: skip

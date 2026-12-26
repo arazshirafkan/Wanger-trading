@@ -43,10 +43,10 @@ SENTENCES = {
     "balance {score} between minus one and plus one, called {label}. Other timeframes: {confirmation}. This describes the present, it "
     "is no forecast",
     "level": "The nearest measured {kind} of {symbol} is {price} {currency}, {distance} away, touched {touches} times",
-    "comparison_return": "{symbol}, {bars} bars of {timeframe}: return {recent} lately, {previous} in the {bars} bars before, "
-    "{year_ago} a year earlier",
-    "comparison_volatility": "{symbol}, {bars} bars of {timeframe}: yearly volatility {recent} lately, {previous} in the "
-    "{bars} bars before, {year_ago} a year earlier",
+    "comparison_return": "{symbol}, {bars} bars of {timeframe}: return {recent} over the latest {bars} bars, {previous} over the {bars} bars before them, "
+    "{year_ago} over the same {bars} bars one year ago",
+    "comparison_volatility": "{symbol}, {bars} bars of {timeframe}: annualised volatility {recent} in the latest {bars} bars, {previous} in "
+    "the {bars} bars before them, {year_ago} in the same {bars} bars one year ago",
     "price_rank": "The price of {symbol} is at or above {share} of its closes over the last {bars} bars",
     "portfolio_value": "{name} is worth {value} {currency} in {positions} positions",
     "holding": "{name}: {symbol} is {weight} of the value and causes {risk_share} of the ups and downs",

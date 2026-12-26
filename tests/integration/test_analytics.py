@@ -70,6 +70,10 @@ def test_rebalance(api):
     api.error("POST", path, "weights_incomplete", 422, json={"method": "custom", "targets": {btc: "1"}})
     done = api.post(path, {"method": "custom", "targets": {btc: "1", eth: "0"}})
     assert D(done["rows"][1]["quantity_change"]) == -2
+    # Fees are kept back from the purchases, so a plan never spends money that is not there.
+    dear = api.post(path, {"method": "equal", "cash_weight": "0", "fee_rate": "0.01"})
+    assert 0 <= D(dear["cash_after"]) < D(dear["estimated_fees"]) / 10
+    assert D(dear["estimated_fees"]) == pytest.approx(D(dear["turnover"]) * D("0.01"))
     unchanged = {h["symbol"]: D(h["quantity"]) for h in api.get(f"/portfolios/{p['id']}")["holdings"]}
     assert unchanged == {"BTC-USD": D("0.1"), "ETH-USD": D(2)}
 

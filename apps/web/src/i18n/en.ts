@@ -972,7 +972,7 @@ export default {
     new_intro: 'Start from rules or write Python. Each saved version stays unchanged so results can be repeated.',
     list: 'Strategies',
     none: 'No strategies yet',
-    none_body: 'Two ready templates can help you start.',
+    none_body: 'Ready templates can help you start.',
     versions: 'Versions',
     version: 'Version',
     recent_runs: 'Backtests',
@@ -2277,7 +2277,7 @@ export default {
     value: 'A number',
   },
   charts: {
-    intro: 'Up to four charts side by side. Save the arrangements you come back to.',
+    intro: 'Up to four charts on one page. Save the arrangements you come back to.',
     layout: 'Layout',
     unsaved: 'Not saved',
     count: 'Charts',
