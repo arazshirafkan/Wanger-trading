@@ -94,6 +94,8 @@ def resolve_session(db: Session, token: str) -> UserSession | None:
     now = utcnow()
     if row is None or row.expires_at <= now or not row.user.is_active:
         return None
+    if now - row.last_seen_at > timedelta(hours=get_settings().session_idle_hours):
+        return None
     if now - row.last_seen_at > timedelta(minutes=5):
         row.last_seen_at = now
     return row

@@ -10,6 +10,8 @@ test('a favourite is starred, scanned and ordered in a watchlist', async ({ page
   await page.getByRole('link', { name: 'Scanner', exact: true }).click()
   // The worker measures the instruments in the background after the server starts.
   await expect(async () => {
+    // WebKit reports a request cut off by a reload as an error, so let the page finish first.
+    await page.waitForLoadState('networkidle')
     await page.reload()
     await expect(page.getByRole('region', { name: 'Results' }).getByRole('row')).not.toHaveCount(0, { timeout: 2000 })
   }).toPass({ timeout: 60_000 })
@@ -41,6 +43,8 @@ test('an alert fires once and is told under the bell', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('region', { name: 'Your alerts' }).getByText('Above a thousand')).toBeVisible()
   await expect(async () => {
+    // WebKit reports a request cut off by a reload as an error, so let the page finish first.
+    await page.waitForLoadState('networkidle')
     await page.reload()
     await expect(page.getByRole('region', { name: 'What fired' }).getByRole('row')).toHaveCount(2, { timeout: 2000 })
   }).toPass({ timeout: 45_000 })

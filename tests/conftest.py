@@ -30,7 +30,7 @@ os.environ.update(
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, text, update
 
 
 @pytest.fixture(scope="session")
@@ -62,12 +62,19 @@ def db(database):
 
 
 @pytest.fixture(autouse=True)
-def _reset_fixture_market():
+def _reset_fixture_market(request):
     from tests import fixture_provider
 
     fixture_provider.OVERRIDES.clear()
     fixture_provider.DOWN.clear()
     yield
+    if "database" in request.fixturenames:
+        # An outage staged by this test must not leave its source cooling down for the next one.
+        from backend.core.db import session_factory
+        from backend.modules.market_data.models import DataSource
+
+        with session_factory().begin() as db:
+            db.execute(update(DataSource).values(consecutive_failures=0))
 
 
 class Api:

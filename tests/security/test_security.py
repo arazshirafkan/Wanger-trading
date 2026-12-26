@@ -13,6 +13,14 @@ from tests.helpers import JPEG_WITH_EXIF, PNG, WEBP_WITH_EXIF, decision, png, ru
 pytestmark = pytest.mark.integration
 
 
+ALERT = {"name": "a", "timeframe": "1h", "conditions": [{"left": {"kind": "price"}, "op": "above", "right": {"kind": "value", "value": "1"}}]}  # fmt: skip
+DRAWING = {"kind": "horizontal", "points": [{"ts": "2026-01-01T00:00:00Z", "price": "1"}]}
+# Routes whose identifier in the address is public, or not an identifier of anyone's data.
+SHARED = {
+    "/auth/oidc/{provider}/start", "/auth/oidc/{provider}/callback", "/learning/lessons/{lesson_id}/complete",
+}  # fmt: skip
+
+
 @pytest.fixture
 def owned(api, run_jobs):
     """One of every user-owned resource, as path -> id."""
@@ -65,7 +73,14 @@ def owned(api, run_jobs):
         "/instruments", {"symbol": "MINE", "name": "Mine", "asset_class": "stock", "quote_currency": "USD"}
     )
     session = api.get("/me/sessions")[0]
+    watch = api.post("/watchlists", {"name": "w"})
+    alert = api.post("/alerts", ALERT | {"instrument_id": btc})
+    drawing = api.post(f"/charts/drawings/{btc}", DRAWING)
+    layout = api.post(
+        "/charts/layouts", {"name": "l", "config": {"panes": [{"instrument_id": btc, "timeframe": "1d"}]}}
+    )
     return {
+        "watchlist": watch["id"], "alert": alert["id"], "drawing": drawing["id"], "layout": layout["id"],
         "risk": risk["id"], "decision": d["id"], "rule": rule["id"], "account": acc["id"], "order": order["id"], "position": pos["id"],
         "trade": t["id"], "attachment": att["id"], "import": imp["id"], "portfolio": folio["id"], "holding": folio["holdings"][0]["id"],
         "strategy": st["id"], "version": st["versions"][0]["id"], "backtest": bt["id"], "research": rs["id"], "report": rep["id"],
@@ -90,6 +105,7 @@ def test_no_resource_is_reachable_by_another_user(owned, make_user):
         ("POST", f"/paper/accounts/{o['account']}/orders/{o['order']}/cancel", None), ("POST", f"/paper/accounts/{o['account']}/positions/{o['position']}/close", None),
         ("GET", f"/journal/trades/{o['trade']}", None), ("PATCH", f"/journal/trades/{o['trade']}", {"notes": "h"}), ("DELETE", f"/journal/trades/{o['trade']}", None),
         ("GET", f"/journal/trades/{o['trade']}/revisions", None), ("GET", f"/journal/attachments/{o['attachment']}", None), ("DELETE", f"/journal/attachments/{o['attachment']}", None),
+        ("POST", f"/journal/trades/{o['trade']}/attachments", None),
         ("POST", f"/journal/imports/{o['import']}/validate", {"mapping": {}}), ("POST", f"/journal/imports/{o['import']}/commit", {"mapping": {}}),
         ("GET", f"/portfolios/{o['portfolio']}", None), ("PATCH", f"/portfolios/{o['portfolio']}", {"name": "h"}), ("DELETE", f"/portfolios/{o['portfolio']}", None),
         ("GET", f"/portfolios/{o['portfolio']}/analysis", None), ("PUT", f"/portfolios/{o['portfolio']}/positions", {"instrument_id": o["btc"], "quantity": "1", "average_price": "1"}),
@@ -106,13 +122,52 @@ def test_no_resource_is_reachable_by_another_user(owned, make_user):
         ("GET", f"/risk/exposure/paper/{o['account']}", None), ("GET", f"/risk/exposure/portfolio/{o['portfolio']}", None),
         ("POST", "/risk/stress", {"scope": "paper", "scope_id": o["account"], "shocks": {"*": "-0.1"}}),
         ("DELETE", f"/me/sessions/{o['session']}", None),
+        ("PATCH", f"/watchlists/{o['watchlist']}", {"name": "h"}), ("DELETE", f"/watchlists/{o['watchlist']}", None),
+        ("PUT", f"/watchlists/{o['watchlist']}/items", {"instrument_ids": []}),
+        ("PUT", f"/watchlists/favourites/{o['instrument']}", None),
+        ("PUT", f"/alerts/{o['alert']}", ALERT | {"instrument_id": o["btc"]}), ("PATCH", f"/alerts/{o['alert']}", {"status": "paused"}), ("DELETE", f"/alerts/{o['alert']}", None),
+        ("POST", "/alerts", ALERT | {"instrument_id": o["instrument"]}),
+        ("PUT", f"/charts/drawings/item/{o['drawing']}", DRAWING), ("DELETE", f"/charts/drawings/item/{o['drawing']}", None),
+        ("GET", f"/charts/drawings/{o['instrument']}", None), ("POST", f"/charts/drawings/{o['instrument']}", DRAWING),
+        ("PUT", f"/charts/layouts/{o['layout']}", {"name": "h", "config": {"panes": [{"instrument_id": o["btc"], "timeframe": "1d"}]}}), ("DELETE", f"/charts/layouts/{o['layout']}", None),
+        ("GET", f"/analysis/{o['instrument']}", None), ("GET", f"/analysis/{o['instrument']}/series?names=rsi", None), ("GET", f"/analysis/{o['instrument']}/volume-profile", None),
+        ("GET", f"/market/{o['instrument']}/candles", None), ("GET", f"/market/{o['instrument']}/quality", None), ("GET", f"/market/{o['instrument']}/status", None),
+        ("GET", f"/regime/{o['instrument']}", None), ("GET", f"/paper/accounts/{o['account']}/performance", None),
+        ("GET", f"/risk/analytics/paper/{o['account']}", None), ("GET", f"/risk/analytics/portfolio/{o['portfolio']}", None),
+        ("POST", f"/portfolios/{o['portfolio']}/rebalance", {"method": "equal"}),
+        ("GET", f"/backtests/compare?ids={o['backtest']}&ids={o['backtest']}", None),
+        ("PATCH", f"/learning/insights/{o['decision']}", {"dismissed": True}), ("DELETE", f"/me/identities/{o['decision']}", None),
         # Foreign identifiers inside a body must not be accepted either.
         ("POST", "/journal/trades", trade(o["instrument"])), ("POST", "/journal/trades", trade(o["btc"], strategy_id=o["strategy"])),
         ("POST", "/decisions", decision(o["btc"], risk_profile_id=o["risk"])), ("POST", "/decisions", decision(o["btc"], strategy_version_id=o["version"])),
     ]  # fmt: skip
+    # Clears the caller's own list only, and answers the same whether or not the instrument exists.
+    same = {
+        x.http.delete(f"/api/v1/watchlists/favourites/{i}").text
+        for i in (o["instrument"], "0b9e2a44-6e0c-4a57-9a53-0c7bb1d3c001")
+    }
+    assert same == {'{"ok":true}'}
+    tried_elsewhere = {"DELETE /api/v1/watchlists/favourites/{instrument_id}"}
+    # A new route with an identifier must be added above, or this fails.
+    tried = [(m, "/api/v1" + p.split("?")[0]) for m, p, _ in calls]
+    untested = [
+        f"{method.upper()} {template}"
+        for template, methods in x.http.app.openapi()["paths"].items()
+        if "{" in template and template.removeprefix("/api/v1") not in SHARED
+        for method in methods
+        if not any(
+            m == method.upper() and re.fullmatch(re.sub(r"\{\w+\}", "[^/]+", template), p) for m, p in tried
+        )
+    ]
+    assert set(untested) == tried_elsewhere
     leaks = []
     for method, path, body in calls:
-        r = x.http.request(method, "/api/v1" + path, json=body)
+        kw = (
+            {"files": {"file": ("a.png", PNG, "image/png")}}
+            if path.endswith("/attachments")
+            else {"json": body}
+        )
+        r = x.http.request(method, "/api/v1" + path, **kw)
         if r.status_code != 404:
             leaks.append((method, path, r.status_code, r.text[:120]))
     assert not leaks, leaks
@@ -190,6 +245,26 @@ class TestSessionsAndCsrf:
         api.post("/auth/logout")
         with TestClient(app, cookies=cookies) as old:
             assert old.get("/api/v1/auth/session").status_code == 401
+
+    def test_unused_sessions_end(self, api):
+        from datetime import timedelta
+
+        from sqlalchemy import update
+
+        from backend.core.clock import utcnow
+        from backend.core.db import session_factory
+        from backend.modules.identity.models import UserSession
+
+        def seen(hours: int) -> None:
+            with session_factory().begin() as db:
+                mine = update(UserSession).where(UserSession.user_id == api.user["id"])
+                db.execute(mine.values(last_seen_at=utcnow() - timedelta(hours=hours)))
+
+        idle = get_settings().session_idle_hours
+        seen(idle - 1)
+        assert api.http.get("/api/v1/me/sessions").status_code == 200
+        seen(idle + 1)
+        assert api.http.get("/api/v1/me/sessions").status_code == 401
 
     def test_login_does_not_reveal_accounts(self, api, database):
         from backend.api.main import app
@@ -378,3 +453,19 @@ def test_secrets_are_not_in_the_export_or_logs(api, db):
     assert hash_ and hash_ not in text_ and "token_hash" not in text_
     s = repr(get_settings())
     assert get_settings().secret_key.get_secret_value() not in s
+
+
+def test_metrics_need_their_token_and_hold_no_identifiers(api, monkeypatch):
+    from pydantic import SecretStr
+
+    from backend.core.config import get_settings
+
+    assert api.http.get("/metrics").status_code == 404
+    monkeypatch.setattr(get_settings(), "metrics_token", SecretStr("a-long-monitor-token"))
+    assert api.http.get("/metrics", headers={"authorization": "Bearer wrong"}).status_code == 404
+    unknown = "0b9e2a44-6e0c-4a57-9a53-0c7bb1d3c001"
+    api.http.get(f"/api/v1/journal/trades/{unknown}")
+    text = api.http.get("/metrics", headers={"authorization": "Bearer a-long-monitor-token"}).text
+    assert 'route="/journal/trades/{trade_id}",status="404"' in text
+    assert unknown not in text
+    assert "wanger_database_up 1" in text and 'wanger_jobs{status="failed"} 0' in text

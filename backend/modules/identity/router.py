@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 from zoneinfo import available_timezones
 
@@ -350,7 +350,11 @@ def disable_two_factor(body: DisableIn, user: CurrentUser, db: Db) -> Ok:
 def list_sessions(session: CurrentSession, db: Db) -> list[SessionRow]:
     rows = db.scalars(
         select(UserSession)
-        .where(UserSession.user_id == session.user_id, UserSession.expires_at > utcnow())
+        .where(
+            UserSession.user_id == session.user_id,
+            UserSession.expires_at > utcnow(),
+            UserSession.last_seen_at > utcnow() - timedelta(hours=get_settings().session_idle_hours),
+        )
         .order_by(UserSession.last_seen_at.desc())
     )
     return [SessionRow.model_validate(r).model_copy(update={"current": r.id == session.id}) for r in rows]

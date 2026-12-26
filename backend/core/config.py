@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     allowed_origins: list[str] = ["http://localhost:5173"]
     trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
     session_hours: int = Field(default=24 * 14, ge=1)
+    session_idle_hours: int = Field(default=24 * 3, ge=1)
     cookie_secure: bool = False
     password_auth_enabled: bool = True
     registration_enabled: bool = True
@@ -72,6 +73,8 @@ class Settings(BaseSettings):
     alert_poll_seconds: float = 30.0
 
     static_dir: Path | None = None
+    # Set it to serve /metrics to a monitor that sends it as a bearer token.
+    metrics_token: SecretStr | None = None
 
     @property
     def is_production(self) -> bool:
@@ -111,6 +114,8 @@ class Settings(BaseSettings):
                 problems.append("WANGER_ALLOWED_ORIGINS must all use https")
             if not self.rate_limit_enabled:
                 problems.append("WANGER_RATE_LIMIT_ENABLED must be true")
+            if self.metrics_token and len(self.metrics_token.get_secret_value()) < 16:
+                problems.append("WANGER_METRICS_TOKEN must have at least 16 characters")
             if self.email_enabled and self.smtp_security == "none":
                 problems.append("WANGER_SMTP_SECURITY must be starttls or tls")
             if problems:

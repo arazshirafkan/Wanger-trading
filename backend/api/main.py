@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
-from backend.api import health, overview
+from backend.api import health, metrics, overview
 from backend.api.admission import Admission, BusyError
 from backend.core.config import get_settings
 from backend.core.errors import AppError
@@ -141,8 +141,11 @@ def create_app() -> FastAPI:
             headers["strict-transport-security"] = "max-age=31536000"
         if request.url.path.startswith(API):
             headers.setdefault("cache-control", "no-store")
-        ms = int((time.monotonic() - started) * 1000)
-        route = getattr(request.scope.get("route"), "path", request.url.path)
+        seconds = time.monotonic() - started
+        ms = int(seconds * 1000)
+        matched = getattr(request.scope.get("route"), "path", None)
+        metrics.requests.observe(request.method, matched or "unmatched", response.status_code, seconds)
+        route = matched or request.url.path
         log.info(
             "request",
             extra={"method": request.method, "route": route, "status": response.status_code, "ms": ms},
@@ -184,6 +187,7 @@ def create_app() -> FastAPI:
         return _error(503, "database_unavailable", "the service is temporarily unavailable")
 
     app.include_router(health.router)
+    app.include_router(metrics.router)
     for router in ROUTERS:
         app.include_router(router, prefix=API)
 
