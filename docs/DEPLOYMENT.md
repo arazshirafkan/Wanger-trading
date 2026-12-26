@@ -25,7 +25,9 @@ You need a Linux server with Docker, a domain name that points to it, and ports 
 The overlay adds Caddy, which obtains and renews the HTTPS certificate for free. In production mode the application
 refuses to start with the development secret, without secure cookies, or with plain `http` addresses.
 
-The overlay's syntax and the Caddy file have been validated. **It has not been run on a public server yet.**
+The overlay was run on a development machine with the domain `localhost`: HTTPS, the redirect, secure cookies and rate
+limits behind the proxy worked. **It has not been run on a public server yet**, so obtaining a public certificate is
+untested.
 
 ## Google sign-in (free)
 

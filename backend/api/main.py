@@ -133,7 +133,7 @@ def create_app() -> FastAPI:
         if not request.url.path.startswith(f"{API}/docs"):
             headers.setdefault("content-security-policy", CSP)
         if settings.is_production:
-            headers["strict-transport-security"] = "max-age=31536000; includeSubDomains"
+            headers["strict-transport-security"] = "max-age=31536000"
         if request.url.path.startswith(API):
             headers.setdefault("cache-control", "no-store")
         ms = int((time.monotonic() - started) * 1000)

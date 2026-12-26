@@ -16,8 +16,9 @@ The first two work without any model, and the interface says when none is connec
 The answer is discarded, and the reason shown, when:
 
 - it is not in the required form;
-- a number does not match a fact, allowing for rounding and percentages;
-- a statement of fact has no citation, or cites a fact that does not exist;
+- a number does not match a fact cited in the same statement, allowing for rounding; a percentage must be a hundred times the
+  stored fraction;
+- a statement of fact has no citation, or any statement cites a fact that does not exist;
 - it promises profit or safety.
 
 What remains is shown as fact, interpretation or speculation, together with the model and the prompt version. These
@@ -41,5 +42,14 @@ checks do not prove that reasoning is right, and the interface does not claim so
 ## Free ways to connect a model
 
 Any OpenAI-compatible endpoint works. [Ollama](https://ollama.com) on your own computer is free and private; the settings
-are in [.env.example](../.env.example). **No real model has been connected to this code yet:** the adapter is tested
-against recorded-style responses only.
+are in [.env.example](../.env.example). It was tested with real models on a computer without a graphics card
+(four processor cores):
+
+| Model | Result |
+|---|---|
+| `gemma3:4b` | Usable in English and Persian. 9 of 10 answers accepted at the first attempt, 8 to 71 seconds each; the one refusal was a harmless wording that is accepted now |
+| `qwen2.5:3b` | Usable in English, not in Persian: its Persian sentences made no sense although the numbers were right |
+
+Those tests led to three corrections: the model now receives finished sentences instead of raw fractions, must name the
+source of every sentence, and may not put a percent sign on a fraction. Small models still interpret clumsily, for example
+calling a result "low" without a reason. The facts and rule-based readings above their text do not have that weakness.

@@ -17,4 +17,5 @@ First complete version, 0.1.0. Not deployed or tagged yet.
 - Strategy versions as rules or sandboxed Python, backtests and over-fitting diagnostics.
 - Decision replay, learning insights, lessons, the AI researcher and reports.
 - A web app in English and Persian, light and dark, for phone, tablet and desktop.
+- A local language model as an optional part of the container stack.
 - Container stack, HTTPS overlay, backup, verified restore, and continuous integration.
