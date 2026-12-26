@@ -2,16 +2,19 @@
 
 Version 0.1.0, 26 December 2026.
 
-**Ready** for personal use on one's own computer. **Not ready** for the public: see [open points](#open-points).
+**Status: private beta, not ready for production.** Ready for personal use on one's own computer. Not ready for the public, and
+because of the [data licences](DATA_LICENSES.md) not for invited guests either: see [open points](#open-points).
 
 ## Evidence
 
 | Check | Result |
 |---|---|
-| Backend tests with real PostgreSQL and Redis | 495 passed |
+| Backend tests with real PostgreSQL and Redis | 503 passed |
 | Frontend unit tests | 25 passed |
 | Browser tests on the built application | 27 in each of Chromium, Firefox and WebKit (Safari's engine) |
-| Real market-data providers | 4 passed (Coinbase, Kraken, FRED, Frankfurter) |
+| Real market-data providers | Coinbase, Kraken, FRED, Frankfurter; Twelve Data with its public demo key, which serves a few symbols only |
+| Google | Its real servers were reached and refused an invented client as they should; no real sign-in yet |
+| Crash | PostgreSQL, worker and API killed while eight people wrote: ready again within 3 seconds, none of 1,374 confirmed writes lost |
 | Real live prices | 37 price events in 20 seconds from Coinbase and Kraken through the server; both lines closed after the reader left |
 | Real language model | `gemma3:4b`, 12 tests ([details](AI_POLICY.md#free-ways-to-connect-a-model)) |
 | Container stack | Built, started with two API processes, healthy |
@@ -34,11 +37,13 @@ instrument, and new trades.
 
 | People | Requests/s | Median | 95 % under | 99 % under | Errors | Processor cores | Memory | Database connections |
 |---|---|---|---|---|---|---|---|---|
-| 10 | 8 | 11 ms | 24 ms | 227 ms | 0 | 0.3 | 381 MB | 10 |
-| 50 | 42 | 12 ms | 38 ms | 106 ms | 0 | 1.2 | 383 MB | 15 |
-| 100 | 78 | 34 ms | 353 ms | 497 ms | 0 | 1.9 | 601 MB | 24 |
-| 200 | 85 | 674 ms | 2.1 s | 2.7 s | 0 | 2.3 | 594 MB | 23 |
+| 10 | 9 | 9 ms | 21 ms | 210 ms | 0 | – | – | – |
+| 50 | 43 | 9 ms | 25 ms | 48 ms | 0 | – | – | – |
+| 100 | 85 | 16 ms | 127 ms | 197 ms | 0 | 1.7 | 528 MB | 22 |
+| 200 | 111 | 375 ms | 1.2 s | 1.5 s | 0 | 2.3 | 595 MB | 23 |
 | 200, two API processes | 113 | 49 ms | 1.2 s | 4.0 s | 0 | 1.9 | 903 MB | 49 |
+
+A dash means not recorded. The row with two processes is from before the last corrections.
 
 **Limits.** One process is comfortable up to about 100 people. When 400 people registered within ten seconds, some were turned
 away with 503 and `retry-after`; nothing locked up. Invented prices were used, so the speed of outside sources is not included.
@@ -56,7 +61,7 @@ load transfers about 97 KB of compressed script in English; charts and other pag
 
 ## Security review
 
-A self-review of the code, not an independent one. Problems found and corrected during development:
+The latest one is in [SECURITY_AUDIT.md](SECURITY_AUDIT.md); it was not independent. Problems found and corrected during development:
 
 | Found | Correction |
 |---|---|
@@ -78,6 +83,6 @@ Remaining limits are listed in [SECURITY.md](../SECURITY.md#known-limits).
 | Shares and ETFs | A Twelve Data key (free) |
 | Email through a real provider | The settings of an SMTP server |
 | Futures prices, sector data, corporate actions | A source that is free and permits the use; none is known |
+| Showing data to anybody else, guests of a private beta included | Written permission of Coinbase and the index owners, a paid Twelve Data plan, an answer from Kraken, and a decision about FRED: [DATA_LICENSES](DATA_LICENSES.md) |
 | Public deployment | The owner's decision, a server and a domain |
-| Data display to others | Permission under the terms of each source |
-| Independent security review | A reviewer |
+| Independent security review | A reviewer; the [audit](SECURITY_AUDIT.md#for-an-independent-reviewer) lists where to start |
