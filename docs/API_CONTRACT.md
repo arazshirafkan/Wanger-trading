@@ -36,17 +36,21 @@ in the `x-request-id` header.
 | 409 | Conflicts with the current state, for example a locked decision |
 | 422 | Invalid input; `field` names it |
 | 429 | Rate limit |
-| 503 | An outside source or optional feature is not available; nothing was invented in its place |
+| 503 | An outside source or optional feature is not available, nothing was invented in its place; or `server_busy`: try again after `retry-after` seconds |
 
 ## Main routes
 
 | Area | Routes |
 |---|---|
 | Plan | `POST /api/v1/decisions`, `POST /api/v1/decisions/{id}/assess`, `POST /api/v1/decisions/{id}/commit` |
+| Analysis | `GET /api/v1/analysis/{id}`, `GET /api/v1/analysis/{id}/series` with `names=sma:50,rsi:14`, `GET /api/v1/analysis/indicators` |
+| Live prices | `GET /api/v1/market/stream` with `ids=…`: server-sent events `ticks` and `state` |
+| Scanner, watchlists, alerts | `GET /api/v1/scanner`, `GET /api/v1/watchlists`, `POST /api/v1/alerts` |
+| Portfolio risk | `GET /api/v1/risk/analytics/{scope}/{id}`, `POST /api/v1/portfolios/{id}/rebalance` |
 | Paper order | `POST /api/v1/paper/accounts/{id}/orders`: `client_key` makes a repeated request safe |
 | Ledger check | `GET /api/v1/paper/accounts/{id}/reconciliation` |
 | CSV import | `POST /api/v1/journal/imports`, `POST /api/v1/journal/imports/{id}/validate`, `POST /api/v1/journal/imports/{id}/commit` |
-| Backtest | `POST /api/v1/backtests` queues a run; poll `GET /api/v1/backtests/{id}` |
+| Backtest | `POST /api/v1/backtests` queues a run; poll `GET /api/v1/backtests/{id}`; `GET /api/v1/backtests/compare` puts runs side by side |
 | Replay | `GET /api/v1/replay/{id}` |
 | Export | `GET /api/v1/me/export` |
 

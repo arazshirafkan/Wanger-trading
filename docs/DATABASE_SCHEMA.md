@@ -32,6 +32,19 @@ created by the revisions in `migrations/versions`; this page explains what the t
 | `ingestion_jobs` | Downloads and rejected rows |  |
 | `fx_rates` | Daily currency rates |  |
 | `regime_snapshots` | Computed regimes |  |
+| `market_snapshots` | Latest scanner reading per instrument and timeframe |  |
+| `macro_observations` | Published economic figures from FRED |  |
+
+## Watching the market
+
+| Table | Contents | |
+|---|---|---|
+| `watchlists` | Named lists; one per user holds the favourites |  |
+| `watchlist_items` | Instruments of a list, in the user's order |  |
+| `alerts` | Conditions to watch and their state |  |
+| `alert_events` | Each time an alert fired, with the readings that caused it |  |
+| `chart_drawings` | Lines, levels, Fibonacci tools and notes on a chart |  |
+| `chart_layouts` | Saved arrangements of up to four charts |  |
 
 ## Decisions and risk
 
@@ -58,6 +71,7 @@ created by the revisions in `migrations/versions`; this page explains what the t
 | `paper_executions` | Simulated fills with their assumptions | A |
 | `paper_positions` | Open and closed positions |  |
 | `ledger_entries` | Every movement of simulated money | A |
+| `paper_equity` | Equity curve of each account, with the deposits so far |  |
 
 ## Journal and learning
 
@@ -122,8 +136,9 @@ created by the revisions in `migrations/versions`; this page explains what the t
 | Bars of 1 and 5 minutes | 90 days; other bars stay |
 | Finished jobs | 14 days |
 | Download records | 30 days |
+| Equity curve of paper accounts | Every point for a while, then thinned out |
 | Unfinished CSV imports | The file's contents are removed after one day |
-| Expired sessions and email links | Removed hourly |
+| Expired sessions and email links | Removed hourly; a session also ends after three days without use |
 | `audit_logs` | Until the account is deleted |
 
 Deleting an account removes its rows and files at once. Backups made earlier still contain them until they expire, so

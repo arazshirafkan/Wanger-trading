@@ -26,6 +26,10 @@ REQUIRED = [
     "docs/MARKET_DATA_SPEC.md",
     "docs/RISK_ENGINE_SPEC.md",
     "docs/AI_POLICY.md",
+    "docs/CONFIGURATION.md",
+    "docs/FINANCIAL_METHODOLOGY.md",
+    "docs/PRIVACY.md",
+    "docs/RISK_DISCLOSURE.md",
     ".env.example",
 ]
 
@@ -67,6 +71,9 @@ def main() -> None:
         for route in re.findall(r"`(?:GET|POST|PATCH|PUT|DELETE) (/api/v1/[^`?\s]*)", text):
             if re.sub(r"\{\w+\}", "{}", route) not in routes:
                 problems.append(f"{name}: unknown route {route}")
+    listed = (ROOT / "docs/CONFIGURATION.md").read_text(encoding="utf-8")
+    settings = {f"WANGER_{name.upper()}" for name in Settings.model_fields}
+    problems += [f"docs/CONFIGURATION.md: {s} missing" for s in sorted(settings) if f"`{s}`" not in listed]
     schema = (ROOT / "docs/DATABASE_SCHEMA.md").read_text(encoding="utf-8") if not problems else ""
     if schema:
         problems += [

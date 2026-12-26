@@ -19,7 +19,10 @@ export const test = base.extend<{ clean: undefined }>({
       page.on('console', (m) => {
         // A browser logs every 4xx response; those the app handles are asserted in the tests.
         // Firefox also reports fonts whose download was cancelled by leaving the page (NS_BINDING_ABORTED).
-        if (m.type() === 'error' && !/Failed to load resource|downloadable font: .*status=2152398850/.test(m.text())) problems.push(m.text())
+        // WebKit blames "access control" for its own requests cut off by leaving a page. To the application's own address
+        // that cannot be the reason, and the other engines would report a real one.
+        const left = browserName === 'webkit' && /cannot load http:\/? ?\/?\/localhost:8100\/.* due to access control checks\.$/.test(m.text())
+        if (m.type() === 'error' && !left && !/Failed to load resource|downloadable font: .*status=2152398850/.test(m.text())) problems.push(m.text())
       })
       await use(undefined)
       expect(problems).toEqual([])

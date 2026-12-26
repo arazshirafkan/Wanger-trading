@@ -42,6 +42,12 @@ Any SMTP server works. Set the `WANGER_SMTP_*` values from [.env.example](../.en
 encrypted connection. New accounts then receive a link to confirm their address, and *Forgot your password?* appears on
 the sign-in page. Messages are sent by the worker and retried. Make sure `WANGER_PUBLIC_URL` is right: the links use it.
 
+## More people
+
+One API process answered 100 people at once in 34 ms (median) on four cores; beyond that, answers slow down. Set
+`WEB_CONCURRENCY=2` in `.env` for a second process, which helped 200 people ([figures](RELEASE_READINESS.md#performance)). Each
+process may open 42 database connections and PostgreSQL allows 100, so raise `max_connections` before using three.
+
 ## Free hosting
 
 Any always-on computer works. Free tiers that put services to sleep are not suitable: the worker must run constantly to
@@ -64,7 +70,8 @@ tables with their contents.
 
 - Read the terms of each [market-data source](MARKET_DATA_SPEC.md#sources); public display may need permission.
 - Encrypt the disk and the backups.
-- Publish a privacy notice and terms of use that fit your country, and check whether local rules on financial services
+- Publish a privacy notice and terms of use that fit your country, starting from [PRIVACY](PRIVACY.md) and the
+  [risk disclosure](RISK_DISCLOSURE.md), and check whether local rules on financial services
   apply.
 - Offer your users the source code, as the [licence](../LICENSE) requires when you change it.
 - Arrange an independent security review.

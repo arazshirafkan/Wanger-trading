@@ -57,6 +57,9 @@ no volatility, liquidity or correlation effects.
 
 Correlation is Pearson on log returns at shared times. A pair with fewer than 20 shared returns is shown as unknown.
 
+VaR, CVaR, risk contribution and margin are defined in the [methodology](FINANCIAL_METHODOLOGY.md#portfolio-risk). The named
+stress scenarios are assumptions by asset class, not reconstructions of real events.
+
 ## Risk of ruin
 
 With `m` and `v` the mean and variance of the log growth of one trade and `L = ln(1 − D)` for a drawdown `D`:
@@ -74,6 +77,7 @@ trades by a continuous process. Every assumption is returned with the result and
 |---|---|---|
 | Risk per trade | 1 % of equity | Blocks the plan |
 | Loss per day, with the new trade at its stop | 3 % | Blocks the plan |
+| Loss over the last seven days, with the new trade at its stop | 6 % | Blocks the plan |
 | Reward to risk after costs | 1.5 | Warns |
 | Open positions | 5 | Warns |
 | Leverage | 1× | Warns |
@@ -84,4 +88,4 @@ such as one without a stop, cannot be committed at all.
 ## Consistency score
 
 The weighted share of passed checks among those that apply; the weights are visible and adjustable. It measures how
-complete a plan is. **It is not a probability of profit.** Results carry the ruleset version (`guardian-1.0`).
+complete a plan is. **It is not a probability of profit.** Results carry the ruleset version (`guardian-1.1`).

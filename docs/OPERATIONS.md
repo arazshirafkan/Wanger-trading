@@ -9,6 +9,14 @@
 
 Settings → System shows the state of each data source to signed-in users.
 
+`/metrics` gives request counts, durations, database connections, job counts and the worker's age in the Prometheus format.
+It answers 404 until `WANGER_METRICS_TOKEN` is set; the monitor sends it as `Authorization: Bearer …`. Request figures count
+per API process. Useful alarms: `wanger_worker_heartbeat_age_seconds` above 120, `wanger_jobs{status="failed"}` rising, and
+responses with status 500 or 503.
+
+Unhandled errors go to the log under `wanger.errors`. To send them to a tracker such as GlitchTip, replace `error_tracker` in
+`backend/core/logging.py`.
+
 Logs are JSON, one line per event, with a request id that users also see in error messages: `docker compose logs api worker`.
 Passwords, tokens and request bodies are not logged.
 
@@ -23,7 +31,13 @@ A backup is a consistent dump, the uploaded images, row counts and checksums. `v
 database and compares every table's row count, the sum of all ledgers, the hashes of all decisions and the number of
 protective triggers.
 
-Run it daily from cron, copy the files off the machine, and **encrypt them**: they contain personal data in plain form.
+Run it daily, for example with this line in `crontab -e`:
+
+```
+15 3 * * * cd /srv/wanger && p=$(docker compose run --rm -T ops backup | tail -1) && docker compose run --rm -T ops verify "$p"
+```
+
+Cron mails you the output when it fails. Then copy the files off the machine and **encrypt them**: they contain personal data in plain form.
 Nothing deletes old backups for you.
 
 ## Restore

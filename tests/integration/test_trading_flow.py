@@ -191,6 +191,8 @@ def test_decision_snapshot_is_append_only(api, db):
     api.post("/risk/profiles", {"name": "Main", "account_equity": "10000"})
     d = api.post("/decisions", decision(api.instrument("BTC-USD")))
     api.post(f"/decisions/{d['id']}/commit", {})
+    # The triggers act on rows, so each table must hold one: the opening deposit fills the ledger.
+    api.post("/paper/accounts", {"name": "a", "initial_balance": "10000"})
     for statement in (
         "UPDATE decision_snapshots SET score = 0",
         "DELETE FROM decision_snapshots",

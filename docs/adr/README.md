@@ -13,3 +13,5 @@
 | [0009](0009-append-only-history.md) | The database enforces append-only history |
 | [0010](0010-free-market-data.md) | Only free, documented market-data sources |
 | [0011](0011-grounded-ai.md) | Language-model text must be backed by facts |
+| [0012](0012-server-sessions.md) | Server sessions instead of access and refresh tokens |
+| [0013](0013-live-prices.md) | One upstream line per venue, server-sent events to browsers |

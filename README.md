@@ -9,14 +9,16 @@ It never sends a real order, never holds a broker's credentials, and never predi
 
 | Module | What it does |
 |---|---|
-| Market intelligence | Prices from public sources, with their age, source and gaps shown |
+| Market intelligence | Streaming prices from public sources with their age, source and gaps; charts with 15 indicators, volume profile and drawing tools |
+| Analysis | Structure, levels, momentum and "if … then" scenarios, each with its evidence, method and limits |
+| Scanner, watchlists, alerts | Filter all instruments; alerts on price or indicators, in the app or by email |
 | Decision guardian | 20 transparent checks of a plan, plus your own rules; a locked copy once you commit |
-| Risk engine | Position size, exposure, stress and risk of ruin, exact to the cent |
-| Paper trading | Simulated orders against live quotes, with fees, slippage, partial fills and a ledger |
+| Risk engine | Position size, exposure, VaR and CVaR, margin, stress and risk of ruin |
+| Paper trading | Market, limit, stop and stop-limit orders against live quotes, with fees, slippage, partial fills, a ledger and an equity curve |
 | Journal | Every trade with its reason; CSV import and export, images, edit history |
 | Performance lab | Results with sample sizes and confidence ranges |
-| Strategy lab | Rules or sandboxed Python, out-of-sample and walk-forward tests, over-fitting warnings |
-| Portfolio | Holdings, concentration, correlation, currency conversion |
+| Strategy lab | Rules or sandboxed Python, several timeframes, optimisation, out-of-sample and walk-forward tests, comparison, over-fitting warnings |
+| Portfolio | Holdings, concentration, correlation, risk contribution, currency conversion, rebalancing scenarios |
 | Market regime | A description of trend, volatility, liquidity and correlation; not a forecast |
 | Decision replay | What you knew, before what happened; decision, execution and outcome judged apart |
 | Learning engine | Patterns in your own trades, shown only when they pass a statistical test |
@@ -54,8 +56,9 @@ npm ci --prefix apps/web && npm run dev --prefix apps/web    # web app on :5173
 
 [Product](docs/PRD.md) · [Architecture](ARCHITECTURE.md) · [Decisions](docs/adr/README.md) ·
 [API](docs/API_CONTRACT.md) · [Database](docs/DATABASE_SCHEMA.md) · [Risk engine](docs/RISK_ENGINE_SPEC.md) ·
-[Market data](docs/MARKET_DATA_SPEC.md) · [AI policy](docs/AI_POLICY.md) · [Security](SECURITY.md) ·
-[Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Operations](docs/OPERATIONS.md) ·
+[Methodology](docs/FINANCIAL_METHODOLOGY.md) · [Market data](docs/MARKET_DATA_SPEC.md) · [AI policy](docs/AI_POLICY.md) · [Security](SECURITY.md) ·
+[Privacy](docs/PRIVACY.md) · [Risk disclosure](docs/RISK_DISCLOSURE.md) ·
+[Testing](docs/TESTING.md) · [Configuration](docs/CONFIGURATION.md) · [Deployment](docs/DEPLOYMENT.md) · [Operations](docs/OPERATIONS.md) ·
 [Roadmap and status](ROADMAP.md) · [Release readiness](docs/RELEASE_READINESS.md) · [Changelog](CHANGELOG.md)
 
 <div dir="rtl">
@@ -73,4 +76,4 @@ npm ci --prefix apps/web && npm run dev --prefix apps/web    # web app on :5173
 
 [AGPL-3.0-or-later](LICENSE). Market data belongs to its providers; read
 [their terms](docs/MARKET_DATA_SPEC.md#sources) before any public or commercial use.
-Nothing here is investment advice.
+Nothing here is investment advice; read the [risk disclosure](docs/RISK_DISCLOSURE.md).

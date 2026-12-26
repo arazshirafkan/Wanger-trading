@@ -13,13 +13,16 @@ Status words: **done** means built, tested and documented here. **Partly** names
 | 6 | Decision guardian | done | |
 | 7 | Journal | done | |
 | 8 | Performance lab | done | |
-| 9 | Paper trading | done | Quotes are polled; no funding, borrowing cost or liquidation |
+| 9 | Paper trading | done | Orders are checked every 15 s; no funding, borrowing cost or liquidation |
 | 10 | Portfolio and market regime | done | |
 | 11 | Strategy lab | done | One instrument per backtest |
-| 12 | AI researcher | done | Tested with small local models; larger or remote ones untried |
+| 12 | AI researcher, ten workflows | done | Tested with small local models; larger or remote ones untried |
 | 13 | Decision replay | done | |
 | 14 | Learning engine, reports | done | |
-| 15 | Hardening and release | partly | No public deployment, no outside security review, no hand test with a screen reader |
+| 15 | Indicators, analysis, charts, live prices | done | Shares and ETFs unproven without a key; corporate actions not applied |
+| 16 | Scanner, watchlists, alerts | done | Email alerts tested with a local mail server only |
+| 17 | Portfolio risk, margin, weekly limit, rebalancing | done | No sector data: no free source with suitable terms |
+| 18 | Hardening and release | partly | No public deployment, no outside security review, no hand test with a screen reader |
 
 The evidence is in [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
@@ -31,7 +34,7 @@ The evidence is in [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
 ## Later, if users ask
 
-Notifications outside the app, more brokers' CSV formats, backtests across several instruments, sign-in
+Push notifications to phones, more brokers' CSV formats, backtests across several instruments, sign-in
 through [Wanger Hub](docs/adr/0007-sign-in-providers.md) once it exists.
 
 ## Not planned for version 1
