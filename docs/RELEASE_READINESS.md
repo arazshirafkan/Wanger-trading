@@ -10,7 +10,7 @@ Version 0.1.0, 26 December 2026.
 |---|---|
 | Backend tests with real PostgreSQL and Redis | 285 passed |
 | Frontend unit tests | 16 passed |
-| Browser tests on the built application | 14 passed in each of Chromium, Firefox and WebKit (Safari's engine), among them the full twelve-step path |
+| Browser tests on the built application | 15 passed in each of Chromium, Firefox and WebKit (Safari's engine), among them the full twelve-step path |
 | Real market-data providers | 4 passed (Coinbase, Kraken, FRED, Frankfurter) |
 | Real language model | Answers in English and Persian through the whole container stack ([details](AI_POLICY.md#free-ways-to-connect-a-model)) |
 | Production mode | Run behind Caddy with HTTPS on `localhost` |

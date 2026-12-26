@@ -25,6 +25,8 @@ export function Auth() {
     enter.mutate(mode === 'login' ? { path: '/auth/login', body: { email, password, code: code || null } } : { path: '/auth/register', body: { email, password, display_name, locale, timezone } })
   }
   const bind = (k: keyof typeof form) => ({ value: form[k], onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) })
+  // The optional buttons must not push the form around while someone is about to click.
+  if (providers.isPending) return <Frame><p role="status" className="text-sm text-muted">{t('common.loading')}</p></Frame>
   const go = (m: typeof mode) => { setMode(m); setForm({ ...form, code: '' }); enter.reset(); forgot.reset() }
   return (
     <Frame>

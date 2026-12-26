@@ -87,3 +87,17 @@ test('two-step sign-in is set up, asked for and turned off', async ({ page }) =>
   await card.getByRole('button', { name: 'Turn off' }).click()
   await expect(card.getByRole('button', { name: 'Set up' })).toBeVisible()
 })
+
+test('the sign-in form does not move once it is shown', async ({ page }) => {
+  let answer = () => {}
+  await page.route('**/auth/providers', async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve))
+    await route.continue()
+  })
+  await page.goto('/')
+  await expect(page.getByRole('main').getByRole('status')).toBeVisible()
+  await expect(page.getByLabel('Email')).toHaveCount(0)
+  answer()
+  await expect(page.getByRole('button', { name: 'Forgot your password?' })).toBeVisible()
+  await expect(page.getByLabel('Email')).toBeVisible()
+})

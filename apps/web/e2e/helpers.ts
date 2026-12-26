@@ -18,7 +18,8 @@ export const test = base.extend<{ clean: undefined }>({
       page.on('pageerror', (e) => problems.push(String(e)))
       page.on('console', (m) => {
         // A browser logs every 4xx response; those the app handles are asserted in the tests.
-        if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(m.text())
+        // Firefox also reports fonts whose download was cancelled by leaving the page (NS_BINDING_ABORTED).
+        if (m.type() === 'error' && !/Failed to load resource|downloadable font: .*status=2152398850/.test(m.text())) problems.push(m.text())
       })
       await use(undefined)
       expect(problems).toEqual([])
