@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from backend.api import health, overview
+from backend.api.admission import Admission, BusyError
 from backend.core.config import get_settings
 from backend.core.errors import AppError
 from backend.core.logging import error_tracker, request_id_var, setup_logging
@@ -42,6 +43,7 @@ from backend.modules.strategies.router import router as strategies_router
 
 log = logging.getLogger("wanger.http")
 API = "/api/v1"
+SLOW_PATHS = {f"{API}/research/ask", f"{API}/reports"}
 ROUTERS = (
     auth_router, me_router, overview.router, instruments_router, market_router, regime_router, decisions_router, risk_router,
     journal_router, performance_router, strategies_router, backtest_router, paper_router, portfolio_router, research_router,
@@ -85,6 +87,21 @@ def create_app() -> FastAPI:
         expose_headers=["x-request-id"],
     )
 
+    admission = Admission()
+
+    async def handle(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        path = request.url.path
+        if not path.startswith(API):
+            return await call_next(request)
+        try:
+            async with admission.enter(slow=request.method == "POST" and path in SLOW_PATHS):
+                return await call_next(request)
+        except BusyError:
+            log.warning("turned away: too many requests at once", extra={"path": path})
+            response = _error(503, "server_busy", "too many people at once, try again shortly")
+            response.headers["retry-after"] = "5"
+            return response
+
     @app.middleware("http")
     async def envelope(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         """Request id, body-size limit, security headers, access log and the last-resort error handler."""
@@ -101,9 +118,9 @@ def create_app() -> FastAPI:
                 ):
                     response = _error(413, "request_too_large", "request body is too large")
                 else:
-                    response = await call_next(request)
+                    response = await handle(request, call_next)
             else:
-                response = await call_next(request)
+                response = await handle(request, call_next)
         except Exception as exc:
             error_tracker.capture(exc, path=request.url.path, method=request.method)
             response = _error(500, "internal_error", "something went wrong")

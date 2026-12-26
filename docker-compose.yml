@@ -55,6 +55,14 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  # Optional language model on this computer, free and private; needs about 5 GB of memory. See .env.example.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ai]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    volumes: [ollama:/root/.ollama]
+
   # docker compose run --rm ops backup | verify <file> | restore <file>
   ops:
     image: postgres:16-alpine
@@ -70,3 +78,4 @@ services:
 volumes:
   postgres:
   uploads:
+  ollama:

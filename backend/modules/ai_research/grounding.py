@@ -11,7 +11,10 @@ SECTIONS = ("facts", "interpretation", "speculation")
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫٪", "01234567890123456789.%")
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?\d[\d,٬]*(?:\.\d+)?")
 _CITE = re.compile(r"\[(F\d+(?:\s*,\s*F\d+)*)\]")
-_PERCENT = re.compile(r"\s*(?:%|percent\b|per cent\b|درصد)", re.I)
+# Also "30 to 90.3%", where one sign serves both numbers.
+_PERCENT = re.compile(
+    r"\s*(?:(?:to|and|تا|و|[-–])\s*[-+−]?\d[\d,٬]*(?:\.\d+)?\s*)?(?:%|percent\b|per cent\b|درصد)", re.I
+)
 _BARE = re.compile(r"(?<![\w\[])F\d+(?!\w)")  # "F1 shows ..." is a citation too
 _PROMISES = re.compile(
     r"guarantee[ds]?\b|risk[- ]free|sure (?:profit|win)|certain to (?:rise|fall)|تضمین|سود قطعی|بدون ریسک",

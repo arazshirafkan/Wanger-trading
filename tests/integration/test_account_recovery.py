@@ -31,7 +31,7 @@ def link(message, purpose):
 
 
 def anonymous(api, path, body, status=200):
-    r = api.http.post("/api/v1" + path, json=body, cookies={})
+    r = api.http.post("/api/v1" + path, json=body)
     assert r.status_code == status, r.text
     return r.json()
 

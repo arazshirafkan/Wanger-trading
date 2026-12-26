@@ -21,6 +21,7 @@ READS = ["/overview", "/journal/trades", "/performance", "/decisions", "/paper/a
 
 
 async def person(base: str, until: float, times: dict[str, list[float]], errors: dict[str, int]) -> None:
+    await asyncio.sleep(random.uniform(0, 10))  # people do not all arrive in the same instant
     async with httpx.AsyncClient(base_url=f"{base}/api/v1", timeout=60) as http:
         r = await http.post(
             "/auth/register",
@@ -66,11 +67,11 @@ async def main() -> None:
     a = parser.parse_args()
     times: dict[str, list[float]] = defaultdict(list)
     errors: dict[str, int] = defaultdict(int)
-    until = time.monotonic() + a.seconds
+    until = time.monotonic() + 10 + a.seconds
     await asyncio.gather(*(person(a.url, until, times, errors) for _ in range(a.users)))
     everything = sorted(t for v in times.values() for t in v)
     print(
-        f"{a.users} users, {len(everything)} requests, {len(everything) / a.seconds:.0f}/s, {sum(errors.values())} errors"
+        f"{a.users} users, {len(everything)} requests, {len(everything) / (a.seconds + 10):.0f}/s, {sum(errors.values())} errors"
     )
     for name, values in [("all", everything), *sorted(times.items())]:
         q = statistics.quantiles(values, n=100)

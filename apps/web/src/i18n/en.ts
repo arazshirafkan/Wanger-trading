@@ -1545,6 +1545,7 @@ export default {
   error: {
     email_disabled: 'This server does not send email. Ask its operator to reset your password.',
     link_invalid: 'This link has expired or was already used. Ask for a new one.',
+    server_busy: 'Many people are using the server right now. Try again in a moment.',
     mfa_already_on: 'Two-step sign-in is already on.',
     mfa_invalid: 'The code is wrong or was already used.',
     mfa_required: 'Enter the code from your authenticator app.',

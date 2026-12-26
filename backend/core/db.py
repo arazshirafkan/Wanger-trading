@@ -44,10 +44,16 @@ class UpdatedMixin:
     )
 
 
+# Requests worked on at once (see api/admission.py). Fewer than the 40 threads of the web server.
+NORMAL_REQUESTS, SLOW_REQUESTS = 16, 4
+
+
 @lru_cache
 def get_engine() -> Engine:
+    # A request may need a second connection to store market data while its own transaction is open.
+    most = 2 * (NORMAL_REQUESTS + SLOW_REQUESTS) + 2
     return create_engine(
-        get_settings().database_url, pool_pre_ping=True, pool_size=10, max_overflow=10, pool_timeout=10
+        get_settings().database_url, pool_pre_ping=True, pool_size=10, max_overflow=most - 10, pool_timeout=10
     )
 
 

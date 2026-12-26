@@ -318,6 +318,8 @@ def test_time_codes_match_rfc_6238(seconds, expected):
         ("Volatility is 73 percent [F1].", True),
         ("نوسان سالانه ۷۲٫۶ درصد است [F1].", True),
         ("Volatility is 0.7256 [F1].", True),
+        ("نوسان بین ۷۲٫۶ تا 73 درصد است [F1].", True),
+        ("Between 0.73 and 73% [F1].", False),
         ("Volatility is 0.73% [F1].", False),
         ("Volatility is 72.56 [F1].", False),
         ("Volatility is 1 [F1].", False),
