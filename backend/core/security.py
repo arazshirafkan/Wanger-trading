@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+from threading import BoundedSemaphore
 
 from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error, InvalidHashError
@@ -12,17 +13,21 @@ from argon2.exceptions import Argon2Error, InvalidHashError
 from backend.core.config import get_settings
 
 _hasher = PasswordHasher()
+# Each computation takes 64 MB, so many sign-ins at once must not run side by side.
+_turn = BoundedSemaphore(4)
 _DUMMY = _hasher.hash("timing-equaliser")
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _turn:
+        return _hasher.hash(password)
 
 
 def verify_password(password: str, hashed: str | None) -> bool:
     """Verify; spends the same time when the account does not exist."""
     try:
-        return _hasher.verify(hashed or _DUMMY, password) and hashed is not None
+        with _turn:
+            return _hasher.verify(hashed or _DUMMY, password) and hashed is not None
     except (Argon2Error, InvalidHashError):
         return False
 

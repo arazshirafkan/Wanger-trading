@@ -73,14 +73,15 @@ async def watch(pid: int | None, database: str | None, until: float) -> str:
 async def person(base: str, until: float, times: dict[str, list[float]], errors: dict[str, int]) -> None:
     await asyncio.sleep(random.uniform(0, 10))  # people do not all arrive in the same instant
     async with httpx.AsyncClient(base_url=f"{base}/api/v1", timeout=60) as http:
-        r = await http.post(
-            "/auth/register",
-            json={
-                "email": f"load-{uuid.uuid4().hex}@example.com",
-                "password": "correct-horse-9",
-                "display_name": "L",
-            },
-        )
+        who = {
+            "email": f"load-{uuid.uuid4().hex}@example.com", "password": "correct-horse-9", "display_name": "L",
+        }  # fmt: skip
+        while (r := await http.post("/auth/register", json=who)).status_code == 503:
+            times["POST /auth/register, turned away"].append(r.elapsed.total_seconds() * 1000)
+            errors["POST /auth/register, turned away"] += 1
+            if time.monotonic() > until:
+                return
+            await asyncio.sleep(5)
         r.raise_for_status()
         http.headers["x-csrf-token"] = r.json()["csrf_token"]
         btc = next(i["id"] for i in (await http.get("/instruments")).json() if i["symbol"] == "BTC-USD")
@@ -129,7 +130,7 @@ async def main() -> None:
         f"{a.users} users, {len(everything)} requests, {len(everything) / (a.seconds + 10):.0f}/s, {sum(errors.values())} errors"
     )
     for name, values in [("all", everything), *sorted(times.items())]:
-        q = statistics.quantiles(values, n=100)
+        q = statistics.quantiles([*values, values[-1]], n=100)  # needs two values at least
         print(
             f"{name:30} median {q[49]:6.0f} ms   95 % under {q[94]:6.0f} ms   99 % under {q[98]:6.0f} ms   {errors.get(name, 0)} errors"
         )

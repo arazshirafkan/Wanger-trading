@@ -6,12 +6,15 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query
 
 from backend.api.deps import CurrentUser, Db
+from backend.core.cache import SharedResult
 from backend.core.money import jsonable
 from backend.modules.analysis import indicators, service
 from backend.modules.instruments.service import get_instrument
 from backend.modules.market_data.router import Timeframe
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
+# The sheet depends on public prices only and names its time, so everybody may read the same one briefly.
+recent: SharedResult[dict[str, Any]] = SharedResult(seconds=10)
 
 
 @router.get("/indicators")
@@ -24,7 +27,12 @@ def catalogue(_: CurrentUser) -> list[dict[str, Any]]:
 def analysis(
     instrument_id: uuid.UUID, user: CurrentUser, db: Db, timeframe: Timeframe = "1d"
 ) -> dict[str, Any]:
-    return dict(jsonable(service.analyse(db, get_instrument(db, user.id, instrument_id), timeframe)))
+    instrument = get_instrument(db, user.id, instrument_id)  # checks access before anything shared is shown
+
+    def compute() -> dict[str, Any]:
+        return dict(jsonable(service.analyse(db, instrument, timeframe)))
+
+    return recent.get((instrument.id, timeframe), compute)
 
 
 @router.get("/{instrument_id}/series")

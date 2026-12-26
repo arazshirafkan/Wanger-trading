@@ -67,6 +67,10 @@ def _reset_fixture_market(request):
 
     fixture_provider.OVERRIDES.clear()
     fixture_provider.DOWN.clear()
+    if "database" in request.fixturenames:
+        from backend.modules.analysis.router import recent
+
+        recent.clear()
     yield
     if "database" in request.fixturenames:
         # An outage staged by this test must not leave its source cooling down for the next one.

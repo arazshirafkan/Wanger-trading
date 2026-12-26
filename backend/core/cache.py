@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable, Hashable
 from functools import lru_cache
 from threading import Lock
 
@@ -62,3 +63,40 @@ class RateLimiter:
 
 
 rate_limiter = RateLimiter()
+
+
+class SharedResult[T]:
+    """Keeps an expensive result that is the same for everybody for a few seconds, per process.
+
+    People who ask while it is being computed wait for that one computation. Failures are not kept.
+    Never put anything in here that depends on the user.
+    """
+
+    def __init__(self, seconds: float, size: int = 256) -> None:
+        self._seconds, self._size = seconds, size
+        self._found: dict[Hashable, tuple[float, T]] = {}
+        self._busy: dict[Hashable, Lock] = {}
+        self._lock = Lock()
+
+    def _fresh(self, key: Hashable) -> tuple[float, T] | None:
+        held = self._found.get(key)
+        return held if held and time.monotonic() - held[0] < self._seconds else None
+
+    def get(self, key: Hashable, compute: Callable[[], T]) -> T:
+        if held := self._fresh(key):
+            return held[1]
+        with self._lock:
+            busy = self._busy.setdefault(key, Lock())
+        with busy:
+            if held := self._fresh(key):
+                return held[1]
+            value = compute()
+            with self._lock:
+                if len(self._found) >= self._size:
+                    del self._found[min(self._found, key=lambda k: self._found[k][0])]
+                self._found[key] = (time.monotonic(), value)
+            return value
+
+    def clear(self) -> None:
+        with self._lock:
+            self._found.clear()
