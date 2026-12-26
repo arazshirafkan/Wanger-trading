@@ -14,7 +14,7 @@ from backend.modules.market_regime import domain
 from backend.modules.market_regime.models import RegimeSnapshot
 
 
-def _aligned(a: list[Candle], b: list[Candle]) -> tuple[list[float], list[float]]:
+def aligned(a: list[Candle], b: list[Candle]) -> tuple[list[float], list[float]]:
     other = {c.ts: float(c.close) for c in b}
     pairs = [(float(c.close), other[c.ts]) for c in a if c.ts in other]
     return [x for x, _ in pairs], [y for _, y in pairs]
@@ -29,7 +29,7 @@ def classify_series(series: CandleSeries, benchmark: CandleSeries | None = None)
     if result is None:
         return None
     if benchmark is not None:
-        x, y = _aligned(closed, [c for c in benchmark.candles if c.is_closed])
+        x, y = aligned(closed, [c for c in benchmark.candles if c.is_closed])
         shift = domain.correlation_shift(x, y)
         if shift is not None:
             result["correlation"] = shift

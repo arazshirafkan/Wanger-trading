@@ -24,6 +24,7 @@ from backend.core.errors import AppError
 from backend.core.logging import error_tracker, request_id_var, setup_logging
 from backend.modules.ai_research.router import reports_router
 from backend.modules.ai_research.router import router as research_router
+from backend.modules.analysis.router import router as analysis_router
 from backend.modules.backtesting.router import router as backtest_router
 from backend.modules.decisions.router import router as decisions_router
 from backend.modules.identity.router import me_router
@@ -45,7 +46,7 @@ log = logging.getLogger("wanger.http")
 API = "/api/v1"
 SLOW_PATHS = {f"{API}/research/ask", f"{API}/reports"}
 ROUTERS = (
-    auth_router, me_router, overview.router, instruments_router, market_router, regime_router, decisions_router, risk_router,
+    auth_router, me_router, overview.router, instruments_router, market_router, regime_router, analysis_router, decisions_router, risk_router,
     journal_router, performance_router, strategies_router, backtest_router, paper_router, portfolio_router, research_router,
     reports_router, replay_router, learning_router, notifications_router, health.ops_router,
 )  # fmt: skip
