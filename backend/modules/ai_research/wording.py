@@ -11,7 +11,8 @@ from typing import Any
 
 FRACTIONS = {
     "change", "annualised", "confidence", "share", "daily_loss_used", "daily_loss_limit", "total_return", "max_drawdown",
-    "buy_and_hold", "fee_rate", "slippage_rate", "ci_low", "ci_high",
+    "buy_and_hold", "fee_rate", "slippage_rate", "ci_low", "ci_high", "weekly_loss_used", "weekly_loss_limit", "distance", "recent",
+    "previous", "year_ago", "rate", "weight", "risk_share", "var_95", "cvar_95",
 }  # fmt: skip
 METRICS = {
     "net_pnl": "Net result of all closed trades: {value} {currency}, from {n} trades",
@@ -30,18 +31,67 @@ SENTENCES = {
     "volatility": "Yearly volatility of {symbol} is {annualised}, measured on {bars} bars",
     "regime": "The {aspect} of {symbol} is classed as {label}, with {confidence} confidence",
     "data_gaps": "{missing} of {expected} expected bars of {symbol} are missing",
-    "risk_limits": "The user's own limits: equity {equity} {currency}, daily loss at most {daily_loss_limit} of it, at most "
+    "risk_limits": "The user's own limits: equity {equity} {currency}, daily loss at most {daily_loss_limit} of it, weekly loss at most "
+    "{weekly_loss_limit}, at most "
     "{open_positions_limit} open positions",
-    "risk_today": "Lost today: {daily_loss_used} of equity (state: {state}); open positions: {open_positions}",
+    "risk_today": "Lost today: {daily_loss_used} of equity, lost in the last seven days: {weekly_loss_used} (state: {state}); open positions: {open_positions}",
     "exposure": "{name}: gross exposure {gross} {currency}, net exposure {net} {currency}, leverage {leverage} times",
     "concentration": "{name}: {symbol} is {share} of the exposure; that equals {effective_positions} independent positions",
     "sample": "{n} closed trades: {wins} wins, {losses} losses, {breakeven} break-even",
     "group": "{group}: average result {expectancy} {currency} per trade, from {n} trades",
+    "analysis_score": "Conditions of {symbol} on {timeframe} bars: {bullish} bullish, {bearish} bearish, {neutral} neutral; "
+    "balance {score} between minus one and plus one, called {label}. Other timeframes: {confirmation}. This describes the present, it "
+    "is no forecast",
+    "level": "The nearest measured {kind} of {symbol} is {price} {currency}, {distance} away, touched {touches} times",
+    "comparison_return": "{symbol}, {bars} bars of {timeframe}: return {recent} lately, {previous} in the {bars} bars before, "
+    "{year_ago} a year earlier",
+    "comparison_volatility": "{symbol}, {bars} bars of {timeframe}: yearly volatility {recent} lately, {previous} in the "
+    "{bars} bars before, {year_ago} a year earlier",
+    "price_rank": "The price of {symbol} is at or above {share} of its closes over the last {bars} bars",
+    "portfolio_value": "{name} is worth {value} {currency} in {positions} positions",
+    "holding": "{name}: {symbol} is {weight} of the value and causes {risk_share} of the ups and downs",
+    "portfolio_risk": "{name}: yearly volatility {annualised}, largest fall {max_drawdown}; on the worst twentieth of the days it lost "
+    "at least {var_95}, on average {cvar_95} on those days, measured on {observations} past days",
+    "correlation": "{name}: the average correlation of the holdings is {average}, where one means they move together",
     "strategy": "Strategy {name} has {versions} saved versions",
     "backtest": "Backtest on {symbol}, {bars} bars of {timeframe}, fee {fee_rate} and slippage {slippage_rate} per side",
     "backtest_metric": "Backtest, {segment} part: return {total_return}, Sharpe ratio {sharpe}, largest fall {max_drawdown}, "
     "{trades} trades; simply holding would have returned {buy_and_hold}",
 }
+
+
+# Numbers that belong to the wording of a definition. An answer may repeat them when it cites the definition.
+SCALE_ENDS = (0, 50, 100, 200)
+INDICATORS = {
+    "rsi_14": ("The RSI over 14 bars", "RSI compares the size of recent rises with recent falls, from 0 to 100. High values mean strong "
+               "buying, not that a fall must follow"),
+    "macd_histogram": ("The MACD histogram", "The MACD histogram shows whether short-term momentum is growing (above zero) or fading "
+                       "(below zero). It reacts late and gives many false turns in sideways markets"),
+    "adx_14": ("The ADX over 14 bars", "ADX measures how strong a trend is, not its direction. Low values mean there is hardly a trend"),
+    "atr_14": ("The ATR over 14 bars", "ATR is the usual distance the price travels within one bar, in the currency of the price"),
+    "sma_50": ("The average price of 50 bars", "A 50-bar average smooths the price. It always lags behind it"),
+    "sma_200": ("The average price of 200 bars", "A 200-bar average shows the long-term course. It turns very late"),
+    "stochastic_k": ("The stochastic oscillator", "The stochastic oscillator shows where the price stands inside its recent range, from 0 "
+                     "at the bottom to 100 at the top. In a strong trend it can stay at one end for long"),
+}  # fmt: skip
+MACRO = {
+    "DFF": "The US federal funds rate", "DGS10": "The yield of 10-year US government bonds",
+    "T10Y2Y": "The gap between 10-year and 2-year US bond yields", "CPIAUCSL": "The US consumer price index",
+    "UNRATE": "The US unemployment rate", "VIXCLS": "The VIX, the expected swings of US shares",
+    "DTWEXBGS": "The broad US dollar index",
+}  # fmt: skip
+
+
+def _macro(p: dict[str, Any]) -> str:
+    level = _show("rate", p["rate"]) if "rate" in p else _show("value", p.get("value"))
+    text = f"{MACRO.get(p['series'], p['series'])} is {level}"
+    if "points" in p:
+        unit = "percentage points" if p["unit"] == "percent" else "points"
+        text += f", a change of {_show('points', p['points'])} {unit} since the figure before"
+    elif "change" in p:
+        since = "a year earlier" if p["change_kind"] == "yearly_percent" else "the figure before"
+        text += f", a change of {_show('change', p['change'])} from {since}"
+    return text
 
 
 def _show(name: str, value: Any) -> str:
@@ -59,6 +109,15 @@ def _show(name: str, value: Any) -> str:
 
 def sentence(fact: dict[str, Any]) -> str:
     code, params = fact["code"], fact["params"]
+    if code == "macro":
+        return _macro(params)
+    if code in ("indicator", "definition") and params["name"] in INDICATORS:
+        label, meaning = INDICATORS[params["name"]]
+        return (
+            meaning
+            if code == "definition"
+            else f"{label} of {params['symbol']} is {_show('value', params['value'])}"
+        )
     shown = defaultdict(lambda: "unknown", {k: _show(k, v) for k, v in params.items()})
     if code == "metric" and params.get("metric") in METRICS:
         template = METRICS[params["metric"]]

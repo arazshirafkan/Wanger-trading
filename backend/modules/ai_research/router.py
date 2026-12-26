@@ -24,6 +24,10 @@ Workflow = Literal[
     "strategy_review",
     "report_generation",
     "learning_assistant",
+    "indicator_explanation",
+    "historical_comparison",
+    "portfolio_review",
+    "macro_overview",
 ]
 
 

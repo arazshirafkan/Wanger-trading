@@ -54,7 +54,7 @@ jobs:
       - name: Unit and financial reference tests
         run: uv run pytest tests/unit tests/financial -q
       - name: Integration, migration and security tests
-        run: uv run pytest tests/integration tests/security -q -n 4
+        run: uv run pytest tests/integration tests/security tests/evaluation -q -n 4
       - name: API contract is up to date
         run: uv run python -m backend.cli openapi packages/contracts/openapi.json && git diff --exit-code packages/contracts
 

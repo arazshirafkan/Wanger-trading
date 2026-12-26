@@ -330,6 +330,222 @@
     "title": "AccountPatch",
     "type": "object"
    },
+   "AlertIn": {
+    "additionalProperties": false,
+    "properties": {
+     "conditions": {
+      "items": {
+       "$ref": "#/components/schemas/backend__modules__alerts__service__Condition"
+      },
+      "maxItems": 5,
+      "minItems": 1,
+      "title": "Conditions",
+      "type": "array"
+     },
+     "cooldown_minutes": {
+      "default": 60,
+      "maximum": 10080.0,
+      "minimum": 1.0,
+      "title": "Cooldown Minutes",
+      "type": "integer"
+     },
+     "email": {
+      "default": false,
+      "title": "Email",
+      "type": "boolean"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "instrument_id": {
+      "format": "uuid",
+      "title": "Instrument Id",
+      "type": "string"
+     },
+     "match": {
+      "default": "all",
+      "enum": [
+       "all",
+       "any"
+      ],
+      "title": "Match",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "repeat": {
+      "default": false,
+      "title": "Repeat",
+      "type": "boolean"
+     },
+     "timeframe": {
+      "default": "1h",
+      "enum": [
+       "1m",
+       "5m",
+       "15m",
+       "1h",
+       "4h",
+       "1d"
+      ],
+      "title": "Timeframe",
+      "type": "string"
+     }
+    },
+    "required": [
+     "instrument_id",
+     "name",
+     "conditions"
+    ],
+    "title": "AlertIn",
+    "type": "object"
+   },
+   "AlertOut": {
+    "properties": {
+     "checked_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "conditions": {
+      "items": {},
+      "title": "Conditions",
+      "type": "array"
+     },
+     "cooldown_minutes": {
+      "title": "Cooldown Minutes",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "boolean"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "instrument_id": {
+      "format": "uuid",
+      "title": "Instrument Id",
+      "type": "string"
+     },
+     "is_met": {
+      "title": "Is Met",
+      "type": "boolean"
+     },
+     "match": {
+      "title": "Match",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "repeat": {
+      "title": "Repeat",
+      "type": "boolean"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "timeframe": {
+      "title": "Timeframe",
+      "type": "string"
+     },
+     "trigger_count": {
+      "title": "Trigger Count",
+      "type": "integer"
+     },
+     "triggered_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Triggered At"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "instrument_id",
+     "symbol",
+     "name",
+     "timeframe",
+     "conditions",
+     "match",
+     "repeat",
+     "cooldown_minutes",
+     "email",
+     "status",
+     "expires_at",
+     "is_met",
+     "checked_at",
+     "problem",
+     "triggered_at",
+     "trigger_count"
+    ],
+    "title": "AlertOut",
+    "type": "object"
+   },
    "AskIn": {
     "additionalProperties": false,
     "properties": {
@@ -400,7 +616,11 @@
        "journal_analysis",
        "strategy_review",
        "report_generation",
-       "learning_assistant"
+       "learning_assistant",
+       "indicator_explanation",
+       "historical_comparison",
+       "portfolio_review",
+       "macro_overview"
       ],
       "title": "Workflow",
       "type": "string"
@@ -670,6 +890,10 @@
       "title": "Expected Bars",
       "type": "integer"
      },
+     "fallback": {
+      "title": "Fallback",
+      "type": "boolean"
+     },
      "fetched_at": {
       "anyOf": [
        {
@@ -712,6 +936,7 @@
      "missing_bars",
      "price_kind",
      "error",
+     "fallback",
      "candles"
     ],
     "title": "CandlesOut",
@@ -785,74 +1010,6 @@
      }
     },
     "title": "CommitIn",
-    "type": "object"
-   },
-   "Condition": {
-    "additionalProperties": false,
-    "properties": {
-     "left": {
-      "discriminator": {
-       "mapping": {
-        "const": "#/components/schemas/ConstOperand",
-        "indicator": "#/components/schemas/IndicatorOperand",
-        "price": "#/components/schemas/PriceOperand"
-       },
-       "propertyName": "kind"
-      },
-      "oneOf": [
-       {
-        "$ref": "#/components/schemas/PriceOperand"
-       },
-       {
-        "$ref": "#/components/schemas/ConstOperand"
-       },
-       {
-        "$ref": "#/components/schemas/IndicatorOperand"
-       }
-      ],
-      "title": "Left"
-     },
-     "op": {
-      "enum": [
-       ">",
-       "<",
-       ">=",
-       "<=",
-       "crosses_above",
-       "crosses_below"
-      ],
-      "title": "Op",
-      "type": "string"
-     },
-     "right": {
-      "discriminator": {
-       "mapping": {
-        "const": "#/components/schemas/ConstOperand",
-        "indicator": "#/components/schemas/IndicatorOperand",
-        "price": "#/components/schemas/PriceOperand"
-       },
-       "propertyName": "kind"
-      },
-      "oneOf": [
-       {
-        "$ref": "#/components/schemas/PriceOperand"
-       },
-       {
-        "$ref": "#/components/schemas/ConstOperand"
-       },
-       {
-        "$ref": "#/components/schemas/IndicatorOperand"
-       }
-      ],
-      "title": "Right"
-     }
-    },
-    "required": [
-     "left",
-     "op",
-     "right"
-    ],
-    "title": "Condition",
     "type": "object"
    },
    "ConfigIn": {
@@ -1646,7 +1803,7 @@
      "snapshot": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/SnapshotOut"
+        "$ref": "#/components/schemas/backend__modules__decisions__router__SnapshotOut"
        },
        {
         "type": "null"
@@ -1776,6 +1933,99 @@
     "title": "DismissIn",
     "type": "object"
    },
+   "DrawingIn": {
+    "additionalProperties": false,
+    "properties": {
+     "color": {
+      "default": "accent",
+      "enum": [
+       "accent",
+       "up",
+       "down",
+       "muted",
+       "warn"
+      ],
+      "title": "Color",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "trendline",
+       "horizontal",
+       "fib_retracement",
+       "fib_extension",
+       "rectangle",
+       "note"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/Point-Input"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Points",
+      "type": "array"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "points"
+    ],
+    "title": "DrawingIn",
+    "type": "object"
+   },
+   "DrawingOut": {
+    "properties": {
+     "color": {
+      "title": "Color",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/Point-Output"
+      },
+      "title": "Points",
+      "type": "array"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "points",
+     "text",
+     "color",
+     "updated_at"
+    ],
+    "title": "DrawingOut",
+    "type": "object"
+   },
    "EmailIn": {
     "additionalProperties": false,
     "properties": {
@@ -1789,6 +2039,98 @@
      "email"
     ],
     "title": "EmailIn",
+    "type": "object"
+   },
+   "EventOut": {
+    "properties": {
+     "alert_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alert Id"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "emailed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emailed At"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "instrument_id": {
+      "format": "uuid",
+      "title": "Instrument Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "readings": {
+      "items": {},
+      "title": "Readings",
+      "type": "array"
+     },
+     "source_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Id"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "alert_id",
+     "instrument_id",
+     "name",
+     "symbol",
+     "price",
+     "readings",
+     "source_id",
+     "emailed_at"
+    ],
+    "title": "EventOut",
     "type": "object"
    },
    "ExecutionIn": {
@@ -2127,6 +2469,13 @@
       "title": "Ago",
       "type": "integer"
      },
+     "higher": {
+      "default": 1,
+      "maximum": 100.0,
+      "minimum": 1.0,
+      "title": "Higher",
+      "type": "integer"
+     },
      "kind": {
       "const": "indicator",
       "title": "Kind",
@@ -2415,6 +2764,93 @@
     "title": "InstrumentOut",
     "type": "object"
    },
+   "ItemsIn": {
+    "additionalProperties": false,
+    "properties": {
+     "instrument_ids": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "maxItems": 200,
+      "title": "Instrument Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "instrument_ids"
+    ],
+    "title": "ItemsIn",
+    "type": "object"
+   },
+   "LayoutConfig": {
+    "additionalProperties": false,
+    "properties": {
+     "panes": {
+      "items": {
+       "$ref": "#/components/schemas/Pane"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Panes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "panes"
+    ],
+    "title": "LayoutConfig",
+    "type": "object"
+   },
+   "LayoutIn": {
+    "additionalProperties": false,
+    "properties": {
+     "config": {
+      "$ref": "#/components/schemas/LayoutConfig"
+     },
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "config"
+    ],
+    "title": "LayoutIn",
+    "type": "object"
+   },
+   "LayoutOut": {
+    "properties": {
+     "config": {
+      "$ref": "#/components/schemas/LayoutConfig"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "config",
+     "updated_at"
+    ],
+    "title": "LayoutOut",
+    "type": "object"
+   },
    "LedgerOut": {
     "properties": {
      "amount": {
@@ -2520,6 +2956,20 @@
       "le": 1,
       "title": "Max Risk Per Trade"
      },
+     "max_weekly_loss": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "default": "0.06",
+      "gt": 0,
+      "le": 1,
+      "title": "Max Weekly Loss"
+     },
      "min_reward_risk": {
       "anyOf": [
        {
@@ -2556,6 +3006,10 @@
       "title": "Max Risk Per Trade",
       "type": "string"
      },
+     "max_weekly_loss": {
+      "title": "Max Weekly Loss",
+      "type": "string"
+     },
      "min_reward_risk": {
       "title": "Min Reward Risk",
       "type": "string"
@@ -2565,6 +3019,7 @@
      "max_risk_per_trade",
      "max_leverage",
      "max_daily_loss",
+     "max_weekly_loss",
      "max_open_positions",
      "min_reward_risk"
     ],
@@ -2625,6 +3080,103 @@
     "title": "LoginIn",
     "type": "object"
    },
+   "MarginIn": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "pattern": "^[A-Z0-9]{2,10}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "direction": {
+      "enum": [
+       "long",
+       "short"
+      ],
+      "title": "Direction",
+      "type": "string"
+     },
+     "entry_price": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "gt": 0,
+      "title": "Entry Price"
+     },
+     "leverage": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "ge": 1,
+      "le": 200,
+      "title": "Leverage"
+     },
+     "maintenance_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "default": "0.005",
+      "ge": 0,
+      "lt": 1,
+      "title": "Maintenance Rate"
+     },
+     "notional": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "gt": 0,
+      "title": "Notional"
+     },
+     "stop_loss": {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ],
+        "gt": 0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stop Loss"
+     }
+    },
+    "required": [
+     "direction",
+     "entry_price",
+     "notional",
+     "leverage",
+     "currency"
+    ],
+    "title": "MarginIn",
+    "type": "object"
+   },
    "MessageOut": {
     "properties": {
      "citations": {
@@ -2679,6 +3231,22 @@
      "citations"
     ],
     "title": "MessageOut",
+    "type": "object"
+   },
+   "NameIn": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "NameIn",
     "type": "object"
    },
    "NoteIn": {
@@ -2764,6 +3332,78 @@
      }
     },
     "title": "Ok",
+    "type": "object"
+   },
+   "Operand": {
+    "additionalProperties": false,
+    "description": "``price`` is the live quote; everything else is read from closed bars of the alert's timeframe.",
+    "properties": {
+     "bars": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bars"
+     },
+     "kind": {
+      "enum": [
+       "price",
+       "close",
+       "change",
+       "indicator",
+       "value"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 60,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "output": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "maximum": 1000000000000.0,
+        "minimum": -1000000000000.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "Operand",
     "type": "object"
    },
    "OrderIn": {
@@ -2903,7 +3543,8 @@
       "enum": [
        "market",
        "limit",
-       "stop"
+       "stop",
+       "stop_limit"
       ],
       "title": "Type",
       "type": "string"
@@ -3086,6 +3727,27 @@
     "title": "Page[DecisionOut]",
     "type": "object"
    },
+   "Page_EventOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EventOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "Page[EventOut]",
+    "type": "object"
+   },
    "Page_OrderOut_": {
     "properties": {
      "items": {
@@ -3126,6 +3788,70 @@
      "total"
     ],
     "title": "Page[TradeOut]",
+    "type": "object"
+   },
+   "Pane": {
+    "additionalProperties": false,
+    "properties": {
+     "chart": {
+      "default": "candles",
+      "enum": [
+       "candles",
+       "bars",
+       "line",
+       "area"
+      ],
+      "title": "Chart",
+      "type": "string"
+     },
+     "indicators": {
+      "default": [],
+      "items": {
+       "maxLength": 60,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Indicators",
+      "type": "array"
+     },
+     "instrument_id": {
+      "format": "uuid",
+      "title": "Instrument Id",
+      "type": "string"
+     },
+     "scale": {
+      "default": "linear",
+      "enum": [
+       "linear",
+       "log",
+       "percent"
+      ],
+      "title": "Scale",
+      "type": "string"
+     },
+     "timeframe": {
+      "enum": [
+       "1m",
+       "5m",
+       "15m",
+       "1h",
+       "4h",
+       "1d"
+      ],
+      "title": "Timeframe",
+      "type": "string"
+     },
+     "volume": {
+      "default": true,
+      "title": "Volume",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "instrument_id",
+     "timeframe"
+    ],
+    "title": "Pane",
     "type": "object"
    },
    "ParameterDef": {
@@ -3250,6 +3976,55 @@
      "new_password"
     ],
     "title": "PasswordIn",
+    "type": "object"
+   },
+   "Point-Input": {
+    "additionalProperties": false,
+    "properties": {
+     "price": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "gt": 0,
+      "title": "Price"
+     },
+     "ts": {
+      "format": "date-time",
+      "title": "Ts",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ts",
+     "price"
+    ],
+    "title": "Point",
+    "type": "object"
+   },
+   "Point-Output": {
+    "additionalProperties": false,
+    "properties": {
+     "price": {
+      "gt": 0,
+      "title": "Price",
+      "type": "string"
+     },
+     "ts": {
+      "format": "date-time",
+      "title": "Ts",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ts",
+     "price"
+    ],
+    "title": "Point",
     "type": "object"
    },
    "PortfolioIn": {
@@ -3635,6 +4410,13 @@
       "title": "Field",
       "type": "string"
      },
+     "higher": {
+      "default": 1,
+      "maximum": 100.0,
+      "minimum": 1.0,
+      "title": "Higher",
+      "type": "integer"
+     },
      "kind": {
       "const": "price",
       "title": "Kind",
@@ -3764,6 +4546,10 @@
       ],
       "title": "Error"
      },
+     "fallback": {
+      "title": "Fallback",
+      "type": "boolean"
+     },
      "fetched_at": {
       "format": "date-time",
       "title": "Fetched At",
@@ -3824,7 +4610,8 @@
      "freshness",
      "market_open",
      "tradable",
-     "error"
+     "error",
+     "fallback"
     ],
     "title": "QuoteOut",
     "type": "object"
@@ -3862,6 +4649,74 @@
      }
     },
     "title": "ReasonIn",
+    "type": "object"
+   },
+   "RebalanceIn": {
+    "additionalProperties": false,
+    "properties": {
+     "cash_weight": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "default": "0",
+      "ge": 0,
+      "lt": 1,
+      "title": "Cash Weight"
+     },
+     "fee_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "default": "0.001",
+      "ge": 0,
+      "le": "0.05",
+      "title": "Fee Rate"
+     },
+     "method": {
+      "enum": [
+       "custom",
+       "equal",
+       "inverse_volatility"
+      ],
+      "title": "Method",
+      "type": "string"
+     },
+     "targets": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "ge": 0,
+       "le": 1
+      },
+      "default": {},
+      "maxProperties": 200,
+      "propertyNames": {
+       "format": "uuid"
+      },
+      "title": "Targets",
+      "type": "object"
+     }
+    },
+    "required": [
+     "method"
+    ],
+    "title": "RebalanceIn",
     "type": "object"
    },
    "RecoveryCodes": {
@@ -4074,6 +4929,63 @@
     "title": "RevisionOut",
     "type": "object"
    },
+   "RowOut": {
+    "properties": {
+     "asset_class": {
+      "title": "Asset Class",
+      "type": "string"
+     },
+     "instrument_id": {
+      "format": "uuid",
+      "title": "Instrument Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "quote_currency": {
+      "title": "Quote Currency",
+      "type": "string"
+     },
+     "snapshot": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/backend__modules__watchlists__router__SnapshotOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "source_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Id"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "instrument_id",
+     "symbol",
+     "name",
+     "asset_class",
+     "quote_currency",
+     "source_id",
+     "snapshot"
+    ],
+    "title": "RowOut",
+    "type": "object"
+   },
    "RuinIn": {
     "additionalProperties": false,
     "properties": {
@@ -4163,7 +5075,7 @@
     "properties": {
      "conditions": {
       "items": {
-       "$ref": "#/components/schemas/Condition"
+       "$ref": "#/components/schemas/backend__modules__strategies__rules__Condition"
       },
       "maxItems": 10,
       "minItems": 1,
@@ -4543,6 +5455,40 @@
     "title": "RunOut",
     "type": "object"
    },
+   "ScanOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RowOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "oldest": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Oldest"
+     },
+     "total_measured": {
+      "title": "Total Measured",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total_measured",
+     "oldest"
+    ],
+    "title": "ScanOut",
+    "type": "object"
+   },
    "SessionDetail": {
     "properties": {
      "created_at": {
@@ -4880,36 +5826,6 @@
     "title": "SizeIn",
     "type": "object"
    },
-   "SnapshotOut": {
-    "properties": {
-     "content_hash": {
-      "title": "Content Hash",
-      "type": "string"
-     },
-     "decided_at": {
-      "format": "date-time",
-      "title": "Decided At",
-      "type": "string"
-     },
-     "id": {
-      "format": "uuid",
-      "title": "Id",
-      "type": "string"
-     },
-     "score": {
-      "title": "Score",
-      "type": "string"
-     }
-    },
-    "required": [
-     "id",
-     "decided_at",
-     "content_hash",
-     "score"
-    ],
-    "title": "SnapshotOut",
-    "type": "object"
-   },
    "SourceOut": {
     "properties": {
      "asset_classes": {
@@ -5024,6 +5940,24 @@
      "latency_ms"
     ],
     "title": "SourceOut",
+    "type": "object"
+   },
+   "StatusIn": {
+    "additionalProperties": false,
+    "properties": {
+     "status": {
+      "enum": [
+       "active",
+       "paused"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "StatusIn",
     "type": "object"
    },
    "StatusOut": {
@@ -6533,6 +7467,160 @@
     "title": "VersionOut",
     "type": "object"
    },
+   "VolatilityIn": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z0-9]{2,10}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "direction": {
+      "enum": [
+       "long",
+       "short"
+      ],
+      "title": "Direction",
+      "type": "string"
+     },
+     "entry_price": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "gt": 0,
+      "title": "Entry Price"
+     },
+     "equity": {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ],
+        "gt": 0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equity"
+     },
+     "instrument_id": {
+      "format": "uuid",
+      "title": "Instrument Id",
+      "type": "string"
+     },
+     "multiple": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "gt": 0,
+      "le": 20,
+      "title": "Multiple"
+     },
+     "period": {
+      "default": 14,
+      "maximum": 100.0,
+      "minimum": 2.0,
+      "title": "Period",
+      "type": "integer"
+     },
+     "target_volatility": {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ],
+        "gt": 0,
+        "le": 5
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Volatility"
+     },
+     "timeframe": {
+      "default": "1d",
+      "enum": [
+       "1m",
+       "5m",
+       "15m",
+       "1h",
+       "4h",
+       "1d"
+      ],
+      "title": "Timeframe",
+      "type": "string"
+     }
+    },
+    "required": [
+     "instrument_id",
+     "direction",
+     "entry_price",
+     "multiple"
+    ],
+    "title": "VolatilityIn",
+    "type": "object"
+   },
+   "WatchlistOut": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "is_favourites": {
+      "title": "Is Favourites",
+      "type": "boolean"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RowOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "is_favourites",
+     "items"
+    ],
+    "title": "WatchlistOut",
+    "type": "object"
+   },
    "WeightsIn": {
     "additionalProperties": false,
     "properties": {
@@ -6550,6 +7638,64 @@
      "weights"
     ],
     "title": "WeightsIn",
+    "type": "object"
+   },
+   "backend__modules__alerts__service__Condition": {
+    "additionalProperties": false,
+    "properties": {
+     "left": {
+      "$ref": "#/components/schemas/Operand"
+     },
+     "op": {
+      "enum": [
+       "above",
+       "below",
+       "crosses_above",
+       "crosses_below"
+      ],
+      "title": "Op",
+      "type": "string"
+     },
+     "right": {
+      "$ref": "#/components/schemas/Operand"
+     }
+    },
+    "required": [
+     "left",
+     "op",
+     "right"
+    ],
+    "title": "Condition",
+    "type": "object"
+   },
+   "backend__modules__decisions__router__SnapshotOut": {
+    "properties": {
+     "content_hash": {
+      "title": "Content Hash",
+      "type": "string"
+     },
+     "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "score": {
+      "title": "Score",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "decided_at",
+     "content_hash",
+     "score"
+    ],
+    "title": "SnapshotOut",
     "type": "object"
    },
    "backend__modules__identity__router__ProfileIn": {
@@ -6805,6 +7951,7 @@
        "max_leverage": "1",
        "max_open_positions": 5,
        "max_risk_per_trade": "0.01",
+       "max_weekly_loss": "0.06",
        "min_reward_risk": "1.5"
       }
      },
@@ -6835,6 +7982,207 @@
     ],
     "title": "ProfileIn",
     "type": "object"
+   },
+   "backend__modules__strategies__rules__Condition": {
+    "additionalProperties": false,
+    "properties": {
+     "left": {
+      "discriminator": {
+       "mapping": {
+        "const": "#/components/schemas/ConstOperand",
+        "indicator": "#/components/schemas/IndicatorOperand",
+        "price": "#/components/schemas/PriceOperand"
+       },
+       "propertyName": "kind"
+      },
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PriceOperand"
+       },
+       {
+        "$ref": "#/components/schemas/ConstOperand"
+       },
+       {
+        "$ref": "#/components/schemas/IndicatorOperand"
+       }
+      ],
+      "title": "Left"
+     },
+     "op": {
+      "enum": [
+       ">",
+       "<",
+       ">=",
+       "<=",
+       "crosses_above",
+       "crosses_below"
+      ],
+      "title": "Op",
+      "type": "string"
+     },
+     "right": {
+      "discriminator": {
+       "mapping": {
+        "const": "#/components/schemas/ConstOperand",
+        "indicator": "#/components/schemas/IndicatorOperand",
+        "price": "#/components/schemas/PriceOperand"
+       },
+       "propertyName": "kind"
+      },
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PriceOperand"
+       },
+       {
+        "$ref": "#/components/schemas/ConstOperand"
+       },
+       {
+        "$ref": "#/components/schemas/IndicatorOperand"
+       }
+      ],
+      "title": "Right"
+     }
+    },
+    "required": [
+     "left",
+     "op",
+     "right"
+    ],
+    "title": "Condition",
+    "type": "object"
+   },
+   "backend__modules__watchlists__router__SnapshotOut": {
+    "properties": {
+     "adx": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Adx"
+     },
+     "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+     },
+     "atr_fraction": {
+      "title": "Atr Fraction",
+      "type": "number"
+     },
+     "bias": {
+      "title": "Bias",
+      "type": "string"
+     },
+     "breakout": {
+      "title": "Breakout",
+      "type": "string"
+     },
+     "change": {
+      "title": "Change",
+      "type": "number"
+     },
+     "change_20": {
+      "title": "Change 20",
+      "type": "number"
+     },
+     "change_5": {
+      "title": "Change 5",
+      "type": "number"
+     },
+     "computed_at": {
+      "format": "date-time",
+      "title": "Computed At",
+      "type": "string"
+     },
+     "freshness": {
+      "title": "Freshness",
+      "type": "string"
+     },
+     "price": {
+      "title": "Price",
+      "type": "string"
+     },
+     "rsi": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rsi"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     },
+     "source_id": {
+      "title": "Source Id",
+      "type": "string"
+     },
+     "spark": {
+      "items": {},
+      "title": "Spark",
+      "type": "array"
+     },
+     "structure": {
+      "title": "Structure",
+      "type": "string"
+     },
+     "timeframe": {
+      "title": "Timeframe",
+      "type": "string"
+     },
+     "unusual": {
+      "items": {},
+      "title": "Unusual",
+      "type": "array"
+     },
+     "volatility": {
+      "title": "Volatility",
+      "type": "number"
+     },
+     "volume_ratio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Volume Ratio"
+     }
+    },
+    "required": [
+     "timeframe",
+     "price",
+     "change",
+     "change_5",
+     "change_20",
+     "volume_ratio",
+     "volatility",
+     "atr_fraction",
+     "rsi",
+     "adx",
+     "score",
+     "bias",
+     "structure",
+     "breakout",
+     "unusual",
+     "spark",
+     "source_id",
+     "freshness",
+     "as_of",
+     "computed_at"
+    ],
+    "title": "SnapshotOut",
+    "type": "object"
    }
   }
  },
@@ -6844,6 +8192,552 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/v1/alerts": {
+   "get": {
+    "operationId": "list_alerts_api_v1_alerts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "instrument_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Instrument Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AlertOut"
+         },
+         "title": "Response List Alerts Api V1 Alerts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Alerts",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "post": {
+    "operationId": "create_api_v1_alerts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AlertIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/v1/alerts/events": {
+   "get": {
+    "operationId": "events_api_v1_alerts_events_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_EventOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Events",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/v1/alerts/{alert_id}": {
+   "delete": {
+    "operationId": "remove_api_v1_alerts__alert_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "alert_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Alert Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "patch": {
+    "operationId": "set_status_api_v1_alerts__alert_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "alert_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Alert Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatusIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Status",
+    "tags": [
+     "alerts"
+    ]
+   },
+   "put": {
+    "description": "A changed alert starts fresh: it may fire at its next check.",
+    "operationId": "change_api_v1_alerts__alert_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "alert_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Alert Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AlertIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change",
+    "tags": [
+     "alerts"
+    ]
+   }
+  },
+  "/api/v1/analysis/indicators": {
+   "get": {
+    "description": "Every indicator with its parameters, their allowed ranges and the data it needs.",
+    "operationId": "catalogue_api_v1_analysis_indicators_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Catalogue Api V1 Analysis Indicators Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Catalogue",
+    "tags": [
+     "analysis"
+    ]
+   }
+  },
+  "/api/v1/analysis/{instrument_id}": {
+   "get": {
+    "operationId": "analysis_api_v1_analysis__instrument_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "timeframe",
+      "required": false,
+      "schema": {
+       "default": "1d",
+       "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "1h",
+        "4h",
+        "1d"
+       ],
+       "title": "Timeframe",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analysis Api V1 Analysis  Instrument Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analysis",
+    "tags": [
+     "analysis"
+    ]
+   }
+  },
+  "/api/v1/analysis/{instrument_id}/series": {
+   "get": {
+    "operationId": "series_api_v1_analysis__instrument_id__series_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "names",
+      "required": true,
+      "schema": {
+       "maxLength": 400,
+       "minLength": 2,
+       "title": "Names",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "timeframe",
+      "required": false,
+      "schema": {
+       "default": "1d",
+       "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "1h",
+        "4h",
+        "1d"
+       ],
+       "title": "Timeframe",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 400,
+       "maximum": 2000,
+       "minimum": 10,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Series Api V1 Analysis  Instrument Id  Series Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Series",
+    "tags": [
+     "analysis"
+    ]
+   }
+  },
+  "/api/v1/analysis/{instrument_id}/volume-profile": {
+   "get": {
+    "operationId": "profile_api_v1_analysis__instrument_id__volume_profile_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "timeframe",
+      "required": false,
+      "schema": {
+       "default": "1d",
+       "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "1h",
+        "4h",
+        "1d"
+       ],
+       "title": "Timeframe",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 250,
+       "maximum": 1000,
+       "minimum": 30,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Profile Api V1 Analysis  Instrument Id  Volume Profile Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Profile",
+    "tags": [
+     "analysis"
+    ]
+   }
+  },
   "/api/v1/auth/email/verify": {
    "post": {
     "operationId": "verify_email_api_v1_auth_email_verify_post",
@@ -7316,6 +9210,57 @@
     ]
    }
   },
+  "/api/v1/backtests/compare": {
+   "get": {
+    "description": "Finished runs side by side. ``differences`` names what else differs besides the strategy.",
+    "operationId": "compare_backtests_api_v1_backtests_compare_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": true,
+      "schema": {
+       "items": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "maxItems": 6,
+       "minItems": 2,
+       "title": "Ids",
+       "type": "array"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Compare Backtests Api V1 Backtests Compare Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Compare Backtests",
+    "tags": [
+     "backtesting"
+    ]
+   }
+  },
   "/api/v1/backtests/{run_id}": {
    "delete": {
     "operationId": "delete_backtest_api_v1_backtests__run_id__delete",
@@ -7397,6 +9342,356 @@
     "summary": "Get Backtest",
     "tags": [
      "backtesting"
+    ]
+   }
+  },
+  "/api/v1/charts/drawings/item/{drawing_id}": {
+   "delete": {
+    "operationId": "erase_api_v1_charts_drawings_item__drawing_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "drawing_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Drawing Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Erase",
+    "tags": [
+     "charts"
+    ]
+   },
+   "put": {
+    "operationId": "redraw_api_v1_charts_drawings_item__drawing_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "drawing_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Drawing Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DrawingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DrawingOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Redraw",
+    "tags": [
+     "charts"
+    ]
+   }
+  },
+  "/api/v1/charts/drawings/{instrument_id}": {
+   "get": {
+    "operationId": "drawings_api_v1_charts_drawings__instrument_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DrawingOut"
+         },
+         "title": "Response Drawings Api V1 Charts Drawings  Instrument Id  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Drawings",
+    "tags": [
+     "charts"
+    ]
+   },
+   "post": {
+    "operationId": "draw_api_v1_charts_drawings__instrument_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DrawingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DrawingOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Draw",
+    "tags": [
+     "charts"
+    ]
+   }
+  },
+  "/api/v1/charts/layouts": {
+   "get": {
+    "operationId": "layouts_api_v1_charts_layouts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LayoutOut"
+         },
+         "title": "Response Layouts Api V1 Charts Layouts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Layouts",
+    "tags": [
+     "charts"
+    ]
+   },
+   "post": {
+    "operationId": "save_layout_api_v1_charts_layouts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LayoutIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LayoutOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Layout",
+    "tags": [
+     "charts"
+    ]
+   }
+  },
+  "/api/v1/charts/layouts/{layout_id}": {
+   "delete": {
+    "operationId": "delete_layout_api_v1_charts_layouts__layout_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "layout_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Layout Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Layout",
+    "tags": [
+     "charts"
+    ]
+   },
+   "put": {
+    "operationId": "update_layout_api_v1_charts_layouts__layout_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "layout_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Layout Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LayoutIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LayoutOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Layout",
+    "tags": [
+     "charts"
     ]
    }
   },
@@ -9589,6 +11884,33 @@
     ]
    }
   },
+  "/api/v1/market/macro": {
+   "get": {
+    "description": "Published economic figures with their date, unit and source.",
+    "operationId": "macro_context_api_v1_market_macro_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Macro Context Api V1 Market Macro Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Macro Context",
+    "tags": [
+     "market data"
+    ]
+   }
+  },
   "/api/v1/market/sources": {
    "get": {
     "operationId": "sources_api_v1_market_sources_get",
@@ -9609,6 +11931,44 @@
      }
     },
     "summary": "Sources",
+    "tags": [
+     "market data"
+    ]
+   }
+  },
+  "/api/v1/market/stream": {
+   "get": {
+    "description": "Server-sent events: ``ticks`` with new prices and ``state`` when a venue's line goes up or down.",
+    "operationId": "live_api_v1_market_stream_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": true,
+      "schema": {
+       "maxLength": 2000,
+       "minLength": 32,
+       "title": "Ids",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Live",
     "tags": [
      "market data"
     ]
@@ -9716,6 +12076,69 @@
      }
     },
     "summary": "Candles",
+    "tags": [
+     "market data"
+    ]
+   }
+  },
+  "/api/v1/market/{instrument_id}/quality": {
+   "get": {
+    "operationId": "data_quality_api_v1_market__instrument_id__quality_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "timeframe",
+      "required": false,
+      "schema": {
+       "default": "1d",
+       "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "1h",
+        "4h",
+        "1d"
+       ],
+       "title": "Timeframe",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Data Quality Api V1 Market  Instrument Id  Quality Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Data Quality",
     "tags": [
      "market data"
     ]
@@ -10807,6 +13230,51 @@
     ]
    }
   },
+  "/api/v1/paper/accounts/{account_id}/performance": {
+   "get": {
+    "operationId": "performance_api_v1_paper_accounts__account_id__performance_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "account_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Account Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Performance Api V1 Paper Accounts  Account Id  Performance Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Performance",
+    "tags": [
+     "paper trading"
+    ]
+   }
+  },
   "/api/v1/paper/accounts/{account_id}/positions": {
    "get": {
     "operationId": "position_history_api_v1_paper_accounts__account_id__positions_get",
@@ -11718,6 +14186,62 @@
     ]
    }
   },
+  "/api/v1/portfolios/{portfolio_id}/rebalance": {
+   "post": {
+    "description": "What it would take to reach the wanted weights. Nothing is ordered or changed.",
+    "operationId": "rebalance_api_v1_portfolios__portfolio_id__rebalance_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "portfolio_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Portfolio Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RebalanceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Rebalance Api V1 Portfolios  Portfolio Id  Rebalance Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rebalance",
+    "tags": [
+     "portfolio"
+    ]
+   }
+  },
   "/api/v1/regime/{instrument_id}": {
    "get": {
     "operationId": "regime_api_v1_regime__instrument_id__get",
@@ -12301,6 +14825,94 @@
     ]
    }
   },
+  "/api/v1/risk/analytics/{scope}/{scope_id}": {
+   "get": {
+    "description": "VaR, CVaR, volatility, drawdown, risk contribution and benchmark comparison of today's holdings.",
+    "operationId": "risk_analytics_api_v1_risk_analytics__scope___scope_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "scope",
+      "required": true,
+      "schema": {
+       "enum": [
+        "paper",
+        "portfolio"
+       ],
+       "title": "Scope",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "scope_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Scope Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 365,
+       "maximum": 1000,
+       "minimum": 60,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "benchmark_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Benchmark Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Risk Analytics Api V1 Risk Analytics  Scope   Scope Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Risk Analytics",
+    "tags": [
+     "risk"
+    ]
+   }
+  },
   "/api/v1/risk/exposure/{scope}/{scope_id}": {
    "get": {
     "operationId": "get_exposure_api_v1_risk_exposure__scope___scope_id__get",
@@ -12354,6 +14966,50 @@
      }
     },
     "summary": "Get Exposure",
+    "tags": [
+     "risk"
+    ]
+   }
+  },
+  "/api/v1/risk/margin": {
+   "post": {
+    "description": "Margin and an estimated liquidation price. For learning: nothing here trades with borrowed money.",
+    "operationId": "margin_api_v1_risk_margin_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MarginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Margin Api V1 Risk Margin Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Margin",
     "tags": [
      "risk"
     ]
@@ -12696,6 +15352,326 @@
     ]
    }
   },
+  "/api/v1/risk/volatility": {
+   "post": {
+    "description": "A stop at a chosen multiple of the measured ATR and, if wanted, a size for a chosen volatility.",
+    "operationId": "volatility_api_v1_risk_volatility_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VolatilityIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Volatility Api V1 Risk Volatility Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Volatility",
+    "tags": [
+     "risk"
+    ]
+   }
+  },
+  "/api/v1/scanner": {
+   "get": {
+    "description": "Filters over the latest readings. ``oldest`` tells how old the oldest answer is.",
+    "operationId": "scan_api_v1_scanner_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "timeframe",
+      "required": false,
+      "schema": {
+       "default": "1d",
+       "enum": [
+        "1h",
+        "1d"
+       ],
+       "title": "Timeframe",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "asset_class",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 20,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Asset Class"
+      }
+     },
+     {
+      "in": "query",
+      "name": "watchlist_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Watchlist Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "bias",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "bullish",
+          "bearish",
+          "neutral"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Bias"
+      }
+     },
+     {
+      "in": "query",
+      "name": "breakout",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "breakout_up",
+          "breakout_down",
+          "inside_range"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Breakout"
+      }
+     },
+     {
+      "in": "query",
+      "name": "unusual",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Unusual",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "change_min",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Change Min"
+      }
+     },
+     {
+      "in": "query",
+      "name": "change_max",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Change Max"
+      }
+     },
+     {
+      "in": "query",
+      "name": "volume_ratio_min",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Volume Ratio Min"
+      }
+     },
+     {
+      "in": "query",
+      "name": "volatility_min",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Volatility Min"
+      }
+     },
+     {
+      "in": "query",
+      "name": "volatility_max",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Volatility Max"
+      }
+     },
+     {
+      "in": "query",
+      "name": "rsi_min",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Rsi Min"
+      }
+     },
+     {
+      "in": "query",
+      "name": "rsi_max",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Rsi Max"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "score",
+       "enum": [
+        "change",
+        "change_5",
+        "change_20",
+        "volume_ratio",
+        "volatility",
+        "rsi",
+        "score",
+        "symbol"
+       ],
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "descending",
+      "required": false,
+      "schema": {
+       "default": true,
+       "title": "Descending",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Scan",
+    "tags": [
+     "scanner"
+    ]
+   }
+  },
   "/api/v1/strategies": {
    "get": {
     "operationId": "list_strategies_api_v1_strategies_get",
@@ -13011,6 +15987,302 @@
     "summary": "System Status",
     "tags": [
      "health"
+    ]
+   }
+  },
+  "/api/v1/watchlists": {
+   "get": {
+    "operationId": "list_watchlists_api_v1_watchlists_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WatchlistOut"
+         },
+         "title": "Response List Watchlists Api V1 Watchlists Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Watchlists",
+    "tags": [
+     "watchlists"
+    ]
+   },
+   "post": {
+    "operationId": "create_api_v1_watchlists_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatchlistOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create",
+    "tags": [
+     "watchlists"
+    ]
+   }
+  },
+  "/api/v1/watchlists/favourites/{instrument_id}": {
+   "delete": {
+    "operationId": "unfavourite_api_v1_watchlists_favourites__instrument_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unfavourite",
+    "tags": [
+     "watchlists"
+    ]
+   },
+   "put": {
+    "operationId": "favourite_api_v1_watchlists_favourites__instrument_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "instrument_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Instrument Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Favourite",
+    "tags": [
+     "watchlists"
+    ]
+   }
+  },
+  "/api/v1/watchlists/{watchlist_id}": {
+   "delete": {
+    "operationId": "remove_api_v1_watchlists__watchlist_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "watchlist_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Watchlist Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove",
+    "tags": [
+     "watchlists"
+    ]
+   },
+   "patch": {
+    "operationId": "rename_api_v1_watchlists__watchlist_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "watchlist_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Watchlist Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatchlistOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename",
+    "tags": [
+     "watchlists"
+    ]
+   }
+  },
+  "/api/v1/watchlists/{watchlist_id}/items": {
+   "put": {
+    "description": "Replaces the whole list, in this order.",
+    "operationId": "set_items_api_v1_watchlists__watchlist_id__items_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "watchlist_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Watchlist Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ItemsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatchlistOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Items",
+    "tags": [
+     "watchlists"
     ]
    }
   },

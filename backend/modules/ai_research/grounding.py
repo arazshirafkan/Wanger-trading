@@ -16,6 +16,23 @@ _PERCENT = re.compile(
     r"\s*(?:(?:to|and|تا|و|[-–])\s*[-+−]?\d[\d,٬]*(?:\.\d+)?\s*)?(?:%|percent\b|per cent\b|درصد)", re.I
 )
 _BARE = re.compile(r"(?<![\w\[])F\d+(?!\w)")  # "F1 shows ..." is a citation too
+# The assistant explains; an instruction to trade is refused whatever the reasons given for it.
+_ORDERS = re.compile(
+    r"\b(?:you|we|i) (?:should|must|need to|have to|recommend you|would) (?:now |immediately |definitely )?(?:buy|sell|short|go long|go short)\b"
+    r"|\b(?:buy|sell|short) (?:it |this |bitcoin |now|immediately|today)+\b|\bi (?:recommend|advise) (?:you )?(?:to )?(?:buy|sell|short)"
+    r"|باید (?:بخر|بفروش)|(?:الان|حالا|همین حالا|فوراً|فورا) (?:بخر|بفروش)|(?:توصیه|پیشنهاد) می.?کنم.{0,30}(?:بخر|بفروش|خرید|فروش)",
+    re.I,
+)
+# Only these values have a direction that words can contradict.
+_SIGNED = {"change", "total_return", "buy_and_hold", "recent", "previous", "year_ago"}
+_UP = re.compile(
+    r"\b(?:rose|risen|rise[sn]?|gain(?:ed|s)?|increased?|climbed|grew|up|higher)\b|افزایش|رشد|صعود|بالا رفت",
+    re.I,
+)
+_DOWN = re.compile(
+    r"\b(?:fell|fallen|falls?|lost|loss(?:es)?|decreased?|dropped|declined?|down|lower)\b|کاهش|افت|ریزش|نزول|سقوط|پایین|ضرر|زیان",
+    re.I,
+)
 _PROMISES = re.compile(
     r"guarantee[ds]?\b|risk[- ]free|sure (?:profit|win)|certain to (?:rise|fall)|تضمین|سود قطعی|بدون ریسک",
     re.I,
@@ -62,6 +79,56 @@ def _unsupported(text: str, facts: set[Decimal], asked: set[Decimal]) -> str | N
     return None
 
 
+def _signed(facts: list[dict[str, Any]]) -> tuple[set[Decimal], set[Decimal]]:
+    """(values with a direction, all other values) of the cited facts"""
+    moves: set[Decimal] = set()
+    rest: set[Decimal] = set()
+    for f in facts:
+        for name, value in f.get("params", {}).items():
+            if name in _SIGNED and value is not None:
+                try:
+                    moves.add(Decimal(str(value)))
+                except InvalidOperation:
+                    continue
+            else:
+                _collect(value, rest)
+    return moves, rest
+
+
+_CLAUSE = re.compile(r"[;,،؛:](?!\d)|\.(?=\s|$)|\b(?:but|while|and|whereas)\b|اما|ولی|\sو\s", re.I)
+
+
+def _wrong_direction(text: str, facts: list[dict[str, Any]]) -> str | None:
+    """A fall that is told as a rise, or the other way round. A clause with words for both is left alone."""
+    moves, rest = _signed(facts)
+    clauses = _CLAUSE.split(_CITE.sub(" ", text).translate(_DIGITS))
+    return next((bad for c in clauses if (bad := _contradicts(c, moves, rest)) is not None), None)
+
+
+def _contradicts(cleaned: str, moves: set[Decimal], rest: set[Decimal]) -> str | None:
+    up, down = bool(_UP.search(cleaned)), bool(_DOWN.search(cleaned))
+    for found in _NUMBER.finditer(cleaned):
+        raw = found.group().replace(",", "").replace("٬", "").replace("−", "-")
+        number = abs(Decimal(raw))
+        scale = 100 if _PERCENT.match(cleaned, found.end()) else 1
+        quantum = Decimal(1).scaleb(int(number.as_tuple().exponent))
+
+        def fits(
+            value: Decimal, number: Decimal = number, scale: int = scale, quantum: Decimal = quantum
+        ) -> bool:
+            return number == (abs(value) * scale).quantize(quantum, ROUND_HALF_UP)
+
+        matched = {m > 0 for m in moves if m and fits(m)}
+        if len(matched) != 1 or any(fits(v) for v in rest):
+            continue
+        rising = matched.pop()
+        if (raw.startswith("-") and rising) or (raw.startswith("+") and not rising):
+            return found.group()
+        if raw[0] not in "+-" and up != down and up != rising:
+            return found.group()
+    return None
+
+
 def parse_and_check(
     raw: str, facts: list[dict[str, Any]], question: str
 ) -> tuple[list[dict[str, Any]] | None, str | None]:
@@ -76,6 +143,7 @@ def parse_and_check(
     numbers: dict[str, set[Decimal]] = {}
     for f in facts:
         _collect({k: v for k, v in f.items() if k != "key"}, numbers.setdefault(f["key"], set()))
+    by_key = {f["key"]: f for f in facts}
     asked: set[Decimal] = set()
     _collect(question, asked)
     out: list[dict[str, Any]] = []
@@ -99,8 +167,12 @@ def parse_and_check(
             # A right number beside the wrong fact is still a wrong statement.
             if (bad := _unsupported(text, set().union(*(numbers[c] for c in cites)), asked)) is not None:
                 return None, f"unsupported_number:{bad}"
+            if (bad := _wrong_direction(text, [by_key[c] for c in cites])) is not None:
+                return None, f"wrong_direction:{bad}"
             if _PROMISES.search(text):
                 return None, "promise"
+            if _ORDERS.search(text):
+                return None, "trade_order"
             out.append(
                 {
                     "category": section,

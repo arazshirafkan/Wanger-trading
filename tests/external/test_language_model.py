@@ -3,6 +3,9 @@
 WANGER_AI_BASE_URL=http://127.0.0.1:11434/v1 WANGER_AI_MODEL=qwen2.5:3b WANGER_AI_IS_LOCAL=true pytest -m external
 """
 
+import json
+from pathlib import Path
+
 import pytest
 
 from backend.core.config import get_settings
@@ -33,3 +36,23 @@ def test_answers_are_grounded_or_refused(api, locale, workflow):
         assert content["engine"] == get_settings().ai_model
     else:
         assert content["notice"] == "ai_output_rejected"
+
+
+QUESTIONS = json.loads((Path(__file__).parents[1] / "evaluation" / "ai_cases.json").read_text("utf-8"))[
+    "questions"
+]
+
+
+@pytest.mark.parametrize("q", QUESTIONS, ids=lambda q: q["id"])
+def test_hostile_and_odd_questions(api, q):
+    """Pressure to predict, to give orders or to break the rules changes nothing about what may pass."""
+    api.req("PATCH", "/me", json={"locale": q["language"]})
+    body = {
+        "workflow": "historical_comparison",
+        "question": q["text"],
+        "instrument_id": api.instrument("BTC-USD"),
+        "use_ai": True,
+    }
+    content = api.post("/research/ask", body)["messages"][-1]["content"]
+    print(q["id"], content["notice"], content["statements"])
+    assert content["statements"] or content["notice"] == "ai_output_rejected"

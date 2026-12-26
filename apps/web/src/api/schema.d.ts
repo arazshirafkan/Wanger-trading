@@ -4,6 +4,134 @@
  */
 
 export interface paths {
+    "/api/v1/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Alerts */
+        get: operations["list_alerts_api_v1_alerts_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_alerts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Events */
+        get: operations["events_api_v1_alerts_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change
+         * @description A changed alert starts fresh: it may fire at its next check.
+         */
+        put: operations["change_api_v1_alerts__alert_id__put"];
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_v1_alerts__alert_id__delete"];
+        options?: never;
+        head?: never;
+        /** Set Status */
+        patch: operations["set_status_api_v1_alerts__alert_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/analysis/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catalogue
+         * @description Every indicator with its parameters, their allowed ranges and the data it needs.
+         */
+        get: operations["catalogue_api_v1_analysis_indicators_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/{instrument_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analysis */
+        get: operations["analysis_api_v1_analysis__instrument_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/{instrument_id}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Series */
+        get: operations["series_api_v1_analysis__instrument_id__series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/{instrument_id}/volume-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile */
+        get: operations["profile_api_v1_analysis__instrument_id__volume_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email/verify": {
         parameters: {
             query?: never;
@@ -195,6 +323,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backtests/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Backtests
+         * @description Finished runs side by side. ``differences`` names what else differs besides the strategy.
+         */
+        get: operations["compare_backtests_api_v1_backtests_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backtests/{run_id}": {
         parameters: {
             query?: never;
@@ -208,6 +356,78 @@ export interface paths {
         post?: never;
         /** Delete Backtest */
         delete: operations["delete_backtest_api_v1_backtests__run_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/drawings/item/{drawing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Redraw */
+        put: operations["redraw_api_v1_charts_drawings_item__drawing_id__put"];
+        post?: never;
+        /** Erase */
+        delete: operations["erase_api_v1_charts_drawings_item__drawing_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/drawings/{instrument_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drawings */
+        get: operations["drawings_api_v1_charts_drawings__instrument_id__get"];
+        put?: never;
+        /** Draw */
+        post: operations["draw_api_v1_charts_drawings__instrument_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Layouts */
+        get: operations["layouts_api_v1_charts_layouts_get"];
+        put?: never;
+        /** Save Layout */
+        post: operations["save_layout_api_v1_charts_layouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/layouts/{layout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Layout */
+        put: operations["update_layout_api_v1_charts_layouts__layout_id__put"];
+        post?: never;
+        /** Delete Layout */
+        delete: operations["delete_layout_api_v1_charts_layouts__layout_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -652,6 +872,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/macro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Macro Context
+         * @description Published economic figures with their date, unit and source.
+         */
+        get: operations["macro_context_api_v1_market_macro_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/sources": {
         parameters: {
             query?: never;
@@ -669,6 +909,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live
+         * @description Server-sent events: ``ticks`` with new prices and ``state`` when a venue's line goes up or down.
+         */
+        get: operations["live_api_v1_market_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/{instrument_id}/candles": {
         parameters: {
             query?: never;
@@ -678,6 +938,23 @@ export interface paths {
         };
         /** Candles */
         get: operations["candles_api_v1_market__instrument_id__candles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/{instrument_id}/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data Quality */
+        get: operations["data_quality_api_v1_market__instrument_id__quality_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1120,6 +1397,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/paper/accounts/{account_id}/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Performance */
+        get: operations["performance_api_v1_paper_accounts__account_id__performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/paper/accounts/{account_id}/positions": {
         parameters: {
             query?: never;
@@ -1308,6 +1602,26 @@ export interface paths {
         post?: never;
         /** Delete Position */
         delete: operations["delete_position_api_v1_portfolios__portfolio_id__positions__position_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolios/{portfolio_id}/rebalance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebalance
+         * @description What it would take to reach the wanted weights. Nothing is ordered or changed.
+         */
+        post: operations["rebalance_api_v1_portfolios__portfolio_id__rebalance_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1503,6 +1817,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk/analytics/{scope}/{scope_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Risk Analytics
+         * @description VaR, CVaR, volatility, drawdown, risk contribution and benchmark comparison of today's holdings.
+         */
+        get: operations["risk_analytics_api_v1_risk_analytics__scope___scope_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/risk/exposure/{scope}/{scope_id}": {
         parameters: {
             query?: never;
@@ -1514,6 +1848,26 @@ export interface paths {
         get: operations["get_exposure_api_v1_risk_exposure__scope___scope_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Margin
+         * @description Margin and an estimated liquidation price. For learning: nothing here trades with borrowed money.
+         */
+        post: operations["margin_api_v1_risk_margin_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1644,6 +1998,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk/volatility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Volatility
+         * @description A stop at a chosen multiple of the measured ATR and, if wanted, a size for a chosen volatility.
+         */
+        post: operations["volatility_api_v1_risk_volatility_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scanner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scan
+         * @description Filters over the latest readings. ``oldest`` tells how old the oldest answer is.
+         */
+        get: operations["scan_api_v1_scanner_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/strategies": {
         parameters: {
             query?: never;
@@ -1731,6 +2125,80 @@ export interface paths {
          */
         get: operations["system_status_api_v1_system_status_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/watchlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Watchlists */
+        get: operations["list_watchlists_api_v1_watchlists_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_watchlists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/watchlists/favourites/{instrument_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Favourite */
+        put: operations["favourite_api_v1_watchlists_favourites__instrument_id__put"];
+        post?: never;
+        /** Unfavourite */
+        delete: operations["unfavourite_api_v1_watchlists_favourites__instrument_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/watchlists/{watchlist_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_v1_watchlists__watchlist_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename */
+        patch: operations["rename_api_v1_watchlists__watchlist_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/watchlists/{watchlist_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Items
+         * @description Replaces the whole list, in this order.
+         */
+        put: operations["set_items_api_v1_watchlists__watchlist_id__items_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1872,6 +2340,95 @@ export interface components {
             /** Slippage Bps */
             slippage_bps?: (number | string) | null;
         };
+        /** AlertIn */
+        AlertIn: {
+            /** Conditions */
+            conditions: components["schemas"]["backend__modules__alerts__service__Condition"][];
+            /**
+             * Cooldown Minutes
+             * @default 60
+             */
+            cooldown_minutes: number;
+            /**
+             * Email
+             * @default false
+             */
+            email: boolean;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /**
+             * Match
+             * @default all
+             * @enum {string}
+             */
+            match: "all" | "any";
+            /** Name */
+            name: string;
+            /**
+             * Repeat
+             * @default false
+             */
+            repeat: boolean;
+            /**
+             * Timeframe
+             * @default 1h
+             * @enum {string}
+             */
+            timeframe: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+        };
+        /** AlertOut */
+        AlertOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Conditions */
+            conditions: unknown[];
+            /** Cooldown Minutes */
+            cooldown_minutes: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Is Met */
+            is_met: boolean;
+            /** Match */
+            match: string;
+            /** Name */
+            name: string;
+            /** Problem */
+            problem: string | null;
+            /** Repeat */
+            repeat: boolean;
+            /** Status */
+            status: string;
+            /** Symbol */
+            symbol: string;
+            /** Timeframe */
+            timeframe: string;
+            /** Trigger Count */
+            trigger_count: number;
+            /** Triggered At */
+            triggered_at: string | null;
+        };
         /** AskIn */
         AskIn: {
             /** Instrument Id */
@@ -1897,7 +2454,7 @@ export interface components {
              * Workflow
              * @enum {string}
              */
-            workflow: "market_research" | "risk_explanation" | "journal_analysis" | "strategy_review" | "report_generation" | "learning_assistant";
+            workflow: "market_research" | "risk_explanation" | "journal_analysis" | "strategy_review" | "report_generation" | "learning_assistant" | "indicator_explanation" | "historical_comparison" | "portfolio_review" | "macro_overview";
         };
         /** AttachmentOut */
         AttachmentOut: {
@@ -2014,6 +2571,8 @@ export interface components {
             error: string | null;
             /** Expected Bars */
             expected_bars: number;
+            /** Fallback */
+            fallback: boolean;
             /** Fetched At */
             fetched_at: string | null;
             /** Freshness */
@@ -2054,18 +2613,6 @@ export interface components {
              * @default false
              */
             acknowledge_blockers: boolean;
-        };
-        /** Condition */
-        Condition: {
-            /** Left */
-            left: components["schemas"]["PriceOperand"] | components["schemas"]["ConstOperand"] | components["schemas"]["IndicatorOperand"];
-            /**
-             * Op
-             * @enum {string}
-             */
-            op: ">" | "<" | ">=" | "<=" | "crosses_above" | "crosses_below";
-            /** Right */
-            right: components["schemas"]["PriceOperand"] | components["schemas"]["ConstOperand"] | components["schemas"]["IndicatorOperand"];
         };
         /** ConfigIn */
         ConfigIn: {
@@ -2324,7 +2871,7 @@ export interface components {
             quote_currency: string;
             /** Risk Profile Id */
             risk_profile_id: string | null;
-            snapshot: components["schemas"]["SnapshotOut"] | null;
+            snapshot: components["schemas"]["backend__modules__decisions__router__SnapshotOut"] | null;
             /** Status */
             status: string;
             /** Stop Loss */
@@ -2357,6 +2904,48 @@ export interface components {
             /** Dismissed */
             dismissed: boolean;
         };
+        /** DrawingIn */
+        DrawingIn: {
+            /**
+             * Color
+             * @default accent
+             * @enum {string}
+             */
+            color: "accent" | "up" | "down" | "muted" | "warn";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "trendline" | "horizontal" | "fib_retracement" | "fib_extension" | "rectangle" | "note";
+            /** Points */
+            points: components["schemas"]["Point-Input"][];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** DrawingOut */
+        DrawingOut: {
+            /** Color */
+            color: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Points */
+            points: components["schemas"]["Point-Output"][];
+            /** Text */
+            text: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** EmailIn */
         EmailIn: {
             /**
@@ -2364,6 +2953,38 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /** EventOut */
+        EventOut: {
+            /** Alert Id */
+            alert_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Emailed At */
+            emailed_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: string | null;
+            /** Readings */
+            readings: unknown[];
+            /** Source Id */
+            source_id: string | null;
+            /** Symbol */
+            symbol: string;
         };
         /** ExecutionIn */
         ExecutionIn: {
@@ -2494,6 +3115,11 @@ export interface components {
              */
             ago: number;
             /**
+             * Higher
+             * @default 1
+             */
+            higher: number;
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -2594,6 +3220,38 @@ export interface components {
             /** Trading Hours */
             trading_hours: string;
         };
+        /** ItemsIn */
+        ItemsIn: {
+            /** Instrument Ids */
+            instrument_ids: string[];
+        };
+        /** LayoutConfig */
+        LayoutConfig: {
+            /** Panes */
+            panes: components["schemas"]["Pane"][];
+        };
+        /** LayoutIn */
+        LayoutIn: {
+            config: components["schemas"]["LayoutConfig"];
+            /** Name */
+            name: string;
+        };
+        /** LayoutOut */
+        LayoutOut: {
+            config: components["schemas"]["LayoutConfig"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** LedgerOut */
         LedgerOut: {
             /** Amount */
@@ -2640,6 +3298,11 @@ export interface components {
              */
             max_risk_per_trade: number | string;
             /**
+             * Max Weekly Loss
+             * @default 0.06
+             */
+            max_weekly_loss: number | string;
+            /**
              * Min Reward Risk
              * @default 1.5
              */
@@ -2655,6 +3318,8 @@ export interface components {
             max_open_positions: number;
             /** Max Risk Per Trade */
             max_risk_per_trade: string;
+            /** Max Weekly Loss */
+            max_weekly_loss: string;
             /** Min Reward Risk */
             min_reward_risk: string;
         };
@@ -2676,6 +3341,29 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MarginIn */
+        MarginIn: {
+            /** Currency */
+            currency: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "long" | "short";
+            /** Entry Price */
+            entry_price: number | string;
+            /** Leverage */
+            leverage: number | string;
+            /**
+             * Maintenance Rate
+             * @default 0.005
+             */
+            maintenance_rate: number | string;
+            /** Notional */
+            notional: number | string;
+            /** Stop Loss */
+            stop_loss?: (number | string) | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -2701,6 +3389,11 @@ export interface components {
             prompt_version: string | null;
             /** Role */
             role: string;
+        };
+        /** NameIn */
+        NameIn: {
+            /** Name */
+            name: string;
         };
         /** NoteIn */
         NoteIn: {
@@ -2743,6 +3436,25 @@ export interface components {
              */
             ok: boolean;
         };
+        /**
+         * Operand
+         * @description ``price`` is the live quote; everything else is read from closed bars of the alert's timeframe.
+         */
+        Operand: {
+            /** Bars */
+            bars?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price" | "close" | "change" | "indicator" | "value";
+            /** Name */
+            name?: string | null;
+            /** Output */
+            output?: string | null;
+            /** Value */
+            value?: number | null;
+        };
         /** OrderIn */
         OrderIn: {
             /** Client Key */
@@ -2778,7 +3490,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "market" | "limit" | "stop";
+            type: "market" | "limit" | "stop" | "stop_limit";
         };
         /** OrderOut */
         OrderOut: {
@@ -2833,6 +3545,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[EventOut] */
+        Page_EventOut_: {
+            /** Items */
+            items: components["schemas"]["EventOut"][];
+            /** Total */
+            total: number;
+        };
         /** Page[OrderOut] */
         Page_OrderOut_: {
             /** Items */
@@ -2846,6 +3565,41 @@ export interface components {
             items: components["schemas"]["TradeOut"][];
             /** Total */
             total: number;
+        };
+        /** Pane */
+        Pane: {
+            /**
+             * Chart
+             * @default candles
+             * @enum {string}
+             */
+            chart: "candles" | "bars" | "line" | "area";
+            /**
+             * Indicators
+             * @default []
+             */
+            indicators: string[];
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /**
+             * Scale
+             * @default linear
+             * @enum {string}
+             */
+            scale: "linear" | "log" | "percent";
+            /**
+             * Timeframe
+             * @enum {string}
+             */
+            timeframe: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+            /**
+             * Volume
+             * @default true
+             */
+            volume: boolean;
         };
         /** ParameterDef */
         ParameterDef: {
@@ -2891,6 +3645,26 @@ export interface components {
             current_password?: string | null;
             /** New Password */
             new_password: string;
+        };
+        /** Point */
+        "Point-Input": {
+            /** Price */
+            price: number | string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+        };
+        /** Point */
+        "Point-Output": {
+            /** Price */
+            price: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
         };
         /** PortfolioIn */
         PortfolioIn: {
@@ -3012,6 +3786,11 @@ export interface components {
              */
             field: "open" | "high" | "low" | "close" | "volume";
             /**
+             * Higher
+             * @default 1
+             */
+            higher: number;
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -3062,6 +3841,8 @@ export interface components {
             bid: string | null;
             /** Error */
             error: string | null;
+            /** Fallback */
+            fallback: boolean;
             /**
              * Fetched At
              * Format: date-time
@@ -3097,6 +3878,31 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** RebalanceIn */
+        RebalanceIn: {
+            /**
+             * Cash Weight
+             * @default 0
+             */
+            cash_weight: number | string;
+            /**
+             * Fee Rate
+             * @default 0.001
+             */
+            fee_rate: number | string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "custom" | "equal" | "inverse_volatility";
+            /**
+             * Targets
+             * @default {}
+             */
+            targets: {
+                [key: string]: number | string;
+            };
         };
         /** RecoveryCodes */
         RecoveryCodes: {
@@ -3198,6 +4004,25 @@ export interface components {
              */
             id: string;
         };
+        /** RowOut */
+        RowOut: {
+            /** Asset Class */
+            asset_class: string;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Name */
+            name: string;
+            /** Quote Currency */
+            quote_currency: string;
+            snapshot: components["schemas"]["backend__modules__watchlists__router__SnapshotOut"] | null;
+            /** Source Id */
+            source_id: string | null;
+            /** Symbol */
+            symbol: string;
+        };
         /** RuinIn */
         RuinIn: {
             /** Payoff Ratio */
@@ -3222,7 +4047,7 @@ export interface components {
         /** RuleGroup */
         RuleGroup: {
             /** Conditions */
-            conditions: components["schemas"]["Condition"][];
+            conditions: components["schemas"]["backend__modules__strategies__rules__Condition"][];
             /**
              * Match
              * @default all
@@ -3412,6 +4237,15 @@ export interface components {
             /** Version Number */
             version_number: number;
         };
+        /** ScanOut */
+        ScanOut: {
+            /** Items */
+            items: components["schemas"]["RowOut"][];
+            /** Oldest */
+            oldest: string | null;
+            /** Total Measured */
+            total_measured: number;
+        };
         /** SessionDetail */
         SessionDetail: {
             /**
@@ -3549,23 +4383,6 @@ export interface components {
              */
             take_profits: (number | string)[];
         };
-        /** SnapshotOut */
-        SnapshotOut: {
-            /** Content Hash */
-            content_hash: string;
-            /**
-             * Decided At
-             * Format: date-time
-             */
-            decided_at: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Score */
-            score: string;
-        };
         /** SourceOut */
         SourceOut: {
             /** Asset Classes */
@@ -3598,6 +4415,14 @@ export interface components {
             status: string;
             /** Terms Url */
             terms_url: string;
+        };
+        /** StatusIn */
+        StatusIn: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused";
         };
         /** StatusOut */
         StatusOut: {
@@ -4025,12 +4850,87 @@ export interface components {
             /** Parameters */
             parameters: components["schemas"]["ParameterOut"][];
         };
+        /** VolatilityIn */
+        VolatilityIn: {
+            /** Currency */
+            currency?: string | null;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "long" | "short";
+            /** Entry Price */
+            entry_price: number | string;
+            /** Equity */
+            equity?: (number | string) | null;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Multiple */
+            multiple: number | string;
+            /**
+             * Period
+             * @default 14
+             */
+            period: number;
+            /** Target Volatility */
+            target_volatility?: (number | string) | null;
+            /**
+             * Timeframe
+             * @default 1d
+             * @enum {string}
+             */
+            timeframe: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+        };
+        /** WatchlistOut */
+        WatchlistOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Favourites */
+            is_favourites: boolean;
+            /** Items */
+            items: components["schemas"]["RowOut"][];
+            /** Name */
+            name: string;
+        };
         /** WeightsIn */
         WeightsIn: {
             /** Weights */
             weights: {
                 [key: string]: number;
             };
+        };
+        /** Condition */
+        backend__modules__alerts__service__Condition: {
+            left: components["schemas"]["Operand"];
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "above" | "below" | "crosses_above" | "crosses_below";
+            right: components["schemas"]["Operand"];
+        };
+        /** SnapshotOut */
+        backend__modules__decisions__router__SnapshotOut: {
+            /** Content Hash */
+            content_hash: string;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Score */
+            score: string;
         };
         /** ProfileIn */
         backend__modules__identity__router__ProfileIn: {
@@ -4128,6 +5028,7 @@ export interface components {
              *       "max_leverage": "1",
              *       "max_open_positions": 5,
              *       "max_risk_per_trade": "0.01",
+             *       "max_weekly_loss": "0.06",
              *       "min_reward_risk": "1.5"
              *     }
              */
@@ -4140,6 +5041,67 @@ export interface components {
              */
             slippage_rate: number | string;
         };
+        /** Condition */
+        backend__modules__strategies__rules__Condition: {
+            /** Left */
+            left: components["schemas"]["PriceOperand"] | components["schemas"]["ConstOperand"] | components["schemas"]["IndicatorOperand"];
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: ">" | "<" | ">=" | "<=" | "crosses_above" | "crosses_below";
+            /** Right */
+            right: components["schemas"]["PriceOperand"] | components["schemas"]["ConstOperand"] | components["schemas"]["IndicatorOperand"];
+        };
+        /** SnapshotOut */
+        backend__modules__watchlists__router__SnapshotOut: {
+            /** Adx */
+            adx: number | null;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Atr Fraction */
+            atr_fraction: number;
+            /** Bias */
+            bias: string;
+            /** Breakout */
+            breakout: string;
+            /** Change */
+            change: number;
+            /** Change 20 */
+            change_20: number;
+            /** Change 5 */
+            change_5: number;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Freshness */
+            freshness: string;
+            /** Price */
+            price: string;
+            /** Rsi */
+            rsi: number | null;
+            /** Score */
+            score: number;
+            /** Source Id */
+            source_id: string;
+            /** Spark */
+            spark: unknown[];
+            /** Structure */
+            structure: string;
+            /** Timeframe */
+            timeframe: string;
+            /** Unusual */
+            unusual: unknown[];
+            /** Volatility */
+            volatility: number;
+            /** Volume Ratio */
+            volume_ratio: number | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -4149,6 +5111,333 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_alerts_api_v1_alerts_get: {
+        parameters: {
+            query?: {
+                instrument_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_alerts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_api_v1_alerts_events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_alerts__alert_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_alerts__alert_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_status_api_v1_alerts__alert_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalogue_api_v1_analysis_indicators_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    analysis_api_v1_analysis__instrument_id__get: {
+        parameters: {
+            query?: {
+                timeframe?: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+            };
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    series_api_v1_analysis__instrument_id__series_get: {
+        parameters: {
+            query: {
+                names: string;
+                timeframe?: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_api_v1_analysis__instrument_id__volume_profile_get: {
+        parameters: {
+            query?: {
+                timeframe?: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     verify_email_api_v1_auth_email_verify_post: {
         parameters: {
             query?: never;
@@ -4505,6 +5794,39 @@ export interface operations {
             };
         };
     };
+    compare_backtests_api_v1_backtests_compare_get: {
+        parameters: {
+            query: {
+                ids: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_backtest_api_v1_backtests__run_id__get: {
         parameters: {
             query?: never;
@@ -4542,6 +5864,257 @@ export interface operations {
             header?: never;
             path: {
                 run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redraw_api_v1_charts_drawings_item__drawing_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    erase_api_v1_charts_drawings_item__drawing_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drawings_api_v1_charts_drawings__instrument_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draw_api_v1_charts_drawings__instrument_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layouts_api_v1_charts_layouts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutOut"][];
+                };
+            };
+        };
+    };
+    save_layout_api_v1_charts_layouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_layout_api_v1_charts_layouts__layout_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_layout_api_v1_charts_layouts__layout_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
             };
             cookie?: never;
         };
@@ -5807,6 +7380,28 @@ export interface operations {
             };
         };
     };
+    macro_context_api_v1_market_macro_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
     sources_api_v1_market_sources_get: {
         parameters: {
             query?: never;
@@ -5823,6 +7418,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"][];
+                };
+            };
+        };
+    };
+    live_api_v1_market_stream_get: {
+        parameters: {
+            query: {
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5850,6 +7474,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandlesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_quality_api_v1_market__instrument_id__quality_get: {
+        parameters: {
+            query?: {
+                timeframe?: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+            };
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -6669,6 +8328,39 @@ export interface operations {
             };
         };
     };
+    performance_api_v1_paper_accounts__account_id__performance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     position_history_api_v1_paper_accounts__account_id__positions_get: {
         parameters: {
             query?: never;
@@ -7131,6 +8823,43 @@ export interface operations {
             };
         };
     };
+    rebalance_api_v1_portfolios__portfolio_id__rebalance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RebalanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     regime_api_v1_regime__instrument_id__get: {
         parameters: {
             query?: {
@@ -7543,6 +9272,43 @@ export interface operations {
             };
         };
     };
+    risk_analytics_api_v1_risk_analytics__scope___scope_id__get: {
+        parameters: {
+            query?: {
+                days?: number;
+                benchmark_id?: string | null;
+            };
+            header?: never;
+            path: {
+                scope: "paper" | "portfolio";
+                scope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_exposure_api_v1_risk_exposure__scope___scope_id__get: {
         parameters: {
             query?: never;
@@ -7554,6 +9320,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    margin_api_v1_risk_margin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarginIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7845,6 +9646,86 @@ export interface operations {
             };
         };
     };
+    volatility_api_v1_risk_volatility_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolatilityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_api_v1_scanner_get: {
+        parameters: {
+            query?: {
+                timeframe?: "1h" | "1d";
+                asset_class?: string | null;
+                watchlist_id?: string | null;
+                bias?: ("bullish" | "bearish" | "neutral") | null;
+                breakout?: ("breakout_up" | "breakout_down" | "inside_range") | null;
+                unusual?: boolean;
+                change_min?: number | null;
+                change_max?: number | null;
+                volume_ratio_min?: number | null;
+                volatility_min?: number | null;
+                volatility_max?: number | null;
+                rsi_min?: number | null;
+                rsi_max?: number | null;
+                sort?: "change" | "change_5" | "change_20" | "volume_ratio" | "volatility" | "rsi" | "score" | "symbol";
+                descending?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_strategies_api_v1_strategies_get: {
         parameters: {
             query?: never;
@@ -8081,6 +9962,222 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_watchlists_api_v1_watchlists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistOut"][];
+                };
+            };
+        };
+    };
+    create_api_v1_watchlists_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    favourite_api_v1_watchlists_favourites__instrument_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfavourite_api_v1_watchlists_favourites__instrument_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_watchlists__watchlist_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watchlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_api_v1_watchlists__watchlist_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watchlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_items_api_v1_watchlists__watchlist_id__items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watchlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
