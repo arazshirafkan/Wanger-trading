@@ -35,18 +35,30 @@ reader used by a person; runs over days.
 test client. Each person does something about once a second: eleven kinds of reading, among them the analysis of an
 instrument, and new trades.
 
+The same test ran on two machines of four cores each. **The machine decides more than the last corrections did**: on the slower
+one, the merged version and the corrected one gave the same figures in turn (median 284 and 314 ms against 370 and 281 ms).
+
 | People | Requests/s | Median | 95 % under | 99 % under | Errors | Processor cores | Memory | Database connections |
 |---|---|---|---|---|---|---|---|---|
+| **Slower machine** | | | | | | | | |
+| 10 | 8 | 15 ms | 70 ms | 458 ms | 0 | 0.6 | 384 MB | 12 |
+| 50 | 43 | 22 ms | 124 ms | 241 ms | 0 | 1.6 | 492 MB | 18 |
+| 100 | 61 | 298 ms | 848 ms | 1.1 s | 0 | 2.1 | 592 MB | 24 |
+| 200 | 42 | 1.8 s | 5.1 s | 6.5 s | 0 | 2.5 | 594 MB | 24 |
+| 200, two API processes | 81 | 331 ms | 2.7 s | 6.3 s | 0 | 2.9 | 1049 MB | 45 |
+| **Faster machine** | | | | | | | | |
 | 10 | 9 | 9 ms | 21 ms | 210 ms | 0 | – | – | – |
 | 50 | 43 | 9 ms | 25 ms | 48 ms | 0 | – | – | – |
 | 100 | 85 | 16 ms | 127 ms | 197 ms | 0 | 1.7 | 528 MB | 22 |
 | 200 | 111 | 375 ms | 1.2 s | 1.5 s | 0 | 2.3 | 595 MB | 23 |
-| 200, two API processes | 113 | 49 ms | 1.2 s | 4.0 s | 0 | 1.9 | 903 MB | 49 |
 
-A dash means not recorded. The row with two processes is from before the last corrections.
+A dash means not recorded.
 
-**Limits.** One process is comfortable up to about 100 people. When 400 people registered within ten seconds, some were turned
-away with 503 and `retry-after`; nothing locked up. Invented prices were used, so the speed of outside sources is not included.
+**Stability.** 20 people for 45 minutes: 53,192 requests, no error, 99 % under 129 ms. Memory rose from 299 to 309 MB after the
+first minute; whether that levels off takes days to tell. Six backups were made meanwhile and each was restored and compared.
+
+**Limits.** Plan for about 50 people per process, and 100 on a fast machine. When 400 people registered within ten seconds, some were turned away with 503 and
+`retry-after`; nothing locked up. Invented prices were used, so the speed of outside sources is not included.
 
 What this test found and what was done:
 

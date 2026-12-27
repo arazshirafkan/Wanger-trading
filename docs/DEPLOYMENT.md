@@ -54,7 +54,7 @@ the sign-in page. `python -m backend.cli check-services --email-to you@example.c
 
 ## More people
 
-One API process answered 100 people at once in 16 ms (median) on four cores; beyond that, answers slow down. Set
+Plan for about 50 people at once per API process; on four fast cores 100 were comfortable, on slower ones not. Set
 `WEB_CONCURRENCY=2` in `.env` for a second process, which helped 200 people ([figures](RELEASE_READINESS.md#performance)). Each
 process may open 42 database connections and PostgreSQL allows 100, so raise `max_connections` before using three.
 
